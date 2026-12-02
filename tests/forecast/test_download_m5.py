@@ -150,6 +150,7 @@ def test_archive_without_expected_files(tmp_path: Path) -> None:
     client = FakeClient(files=("readme.txt",))
     with pytest.raises(dl.DownloadError, match="ne contient pas"):
         dl.download(tmp_path / "m5", lambda: client)
+    assert list((tmp_path / "m5").glob("*.zip")), "archive kept for inspection"
 
 
 def test_missing_archive(tmp_path: Path) -> None:

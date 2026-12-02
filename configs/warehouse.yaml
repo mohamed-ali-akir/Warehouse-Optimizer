@@ -1,0 +1,32 @@
+# Entrepôt simulé (aucune donnée réelle). Unités : mètres.
+name: Entrepôt simulé — zone de picking A
+
+aisles:
+  count: 10          # allées de préparation parallèles
+  length_m: 30       # longueur de la zone de stockage d'une allée
+  width_m: 3         # largeur de circulation
+
+racks:
+  depth_m: 1.2       # profondeur d'un rayonnage
+  bays_per_side: 20  # travées de chaque côté d'une allée (1,5 m chacune ici)
+  levels: 4          # niveaux de stockage par travée
+
+cross_aisles:
+  front_width_m: 4   # allée transversale avant (côté expédition)
+  back_width_m: 3    # allée transversale arrière
+
+depot:
+  x_m: 2             # zone d'expédition à gauche de l'allée transversale avant
+  label: Zone d'expédition
+
+products:
+  count: 1200        # références stockées (sur 1 600 emplacements)
+  pareto_alpha: 1.0  # popularité du rang r ∝ r^(-1/alpha) ; 1.0 ≈ « 80/20 »
+  storage_policy: random
+  seed: 7
+
+orders:
+  min_lines: 3
+  mean_lines: 12     # moyenne de la loi géométrique avant écrêtage à max_lines
+  max_lines: 40
+  mean_quantity: 2

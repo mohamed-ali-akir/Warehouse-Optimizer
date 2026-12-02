@@ -17,7 +17,7 @@ Plan et état d'avancement : `SPEC.md` (jalons, décisions). Suivi de session : 
 
 - Code, identifiants et docstrings en anglais ; documentation (README, docs/, APPRENDRE.md) et messages CLI en français.
 - Code Python typé (`mypy --strict`), pas de `Any` implicite, pas de `# type: ignore` sans raison écrite à côté.
-- Fonctions pures dans `warehouse/`, `routing/`, `forecast/` ; l'API et la CLI ne font qu'orchestrer.
+- Le cœur métier (`warehouse/`, `routing/`, `forecast/`) ne dépend ni de l'API ni de la CLI, qui ne font qu'orchestrer. Les écritures de fichiers y sont limitées aux modules de rendu (`visualize.py`, `report.py`).
 - Toute aléatoire passe par un `numpy.random.Generator` créé à partir d'une graine explicite.
 - Unités : mètres et secondes. Suffixes `_m`, `_s`, `_ms` obligatoires dans la config YAML, les schémas d'API et les JSON de résultats (en interne, la géométrie de `Warehouse` est en mètres).
 - Commits petits, préfixés par le jalon : `J3: ajoute l'heuristique S-shape`.

@@ -46,3 +46,40 @@ def test_resolve_falls_back_to_project_root(
     monkeypatch.chdir(tmp_path)
     assert resolve("configs/warehouse.yaml") == PROJECT_ROOT / "configs" / "warehouse.yaml"
     assert resolve("nope.yaml") == Path("nope.yaml")
+
+
+def test_route_command(tmp_path: Path) -> None:
+    out = tmp_path / "cmp.png"
+    result = runner.invoke(
+        app, ["route", "--order-index", "3", "--time-limit-ms", "20", "--out", str(out)]
+    )
+    assert result.exit_code == 0, result.output
+    assert "OR-Tools" in result.output
+    assert out.exists()
+
+
+def test_route_rejects_unknown_format(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["route", "--out", str(tmp_path / "x.gif")])
+    assert result.exit_code == 2
+
+
+def test_benchmark_command(tmp_path: Path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "benchmark",
+            "--orders",
+            "8",
+            "--time-limit-ms",
+            "10",
+            "--workers",
+            "1",
+            "--out-dir",
+            str(tmp_path),
+            "--charts-dir",
+            str(tmp_path / "img"),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / "benchmark.json").exists()
+    assert (tmp_path / "benchmark_orders.csv").read_text().startswith("order_id,lines")

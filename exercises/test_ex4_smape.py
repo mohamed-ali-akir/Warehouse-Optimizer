@@ -1,7 +1,8 @@
 """Tests de l'exercice J4 (échouent tant que smape n'est pas implémentée : c'est normal)."""
 
 import pytest
-from ex4_smape import smape
+
+from exercises.ex4_smape import smape
 
 
 def test_hand_computed_example() -> None:

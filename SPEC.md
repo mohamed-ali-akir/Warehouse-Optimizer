@@ -105,7 +105,7 @@ Exclu :
 - Effort conseillé : high (algorithmes, exactitude des distances)
 - Branche : `phase-2-routing`
 
-### J4 — Prévision de la demande
+### J4 — Prévision de la demande  ✅
 - Livrable : `scripts/download_m5.py`, `forecast/data.py` (M5 + synthétique), `forecast/models.py`,
   `forecast/metrics.py`, `forecast/validation.py` (backtest à origine glissante),
   `forecast/staffing.py`, notebook `notebooks/01_analyse_exploratoire.ipynb` exécuté.
@@ -184,6 +184,14 @@ Exclu :
 - **Exercices du mode apprentissage** dans `exercises/` (hors `make check`) : un exercice non fait
   ne casse pas la vérification.
 
+- **J4 développé en parallèle** par un sous-agent dans un worktree, puis reporté (cherry-pick) sur
+  `phase-3-forecast`. Revue : tous les modèles prévoient 0 un jour connu comme fermé (sinon le gain de
+  LightGBM était surestimé : 56 % → 50 %), Pâques calculé (plus de table 2020-2028), chemins résolus
+  depuis la racine du projet, cache M5 invalidé à chaque nouveau téléchargement, CLI de prévision sortie
+  du cœur métier (`cli_forecast.py`), section `staffing` du YAML réellement lue par le service.
+- **M5 agrégé par magasin** (10 séries ; option `level: category`) : un magasin ≈ un site de préparation,
+  unités vendues ≈ lignes. Source par défaut = synthétique (API stable et reproductible).
+
 ## Écarts avec le prompt d'origine (et pourquoi)
 
 - CI introduite en J1 au lieu de la phase 5 (voir décisions).
@@ -199,3 +207,6 @@ Exclu :
   OR-Tools 252 m → **−51,6 % vs naïf, −13,9 % vs S-shape** ; OR-Tools optimal sur 100 % des
   564 commandes ≤ 10 lignes (Held-Karp) ; S-shape à +16,8 % de l'optimum ; batching par 4
   (similarité d'allées) −63,7 % de distance par commande.
+- J4 (jeu synthétique, 4 séries, horizon 14 j, 12 coupures à origine glissante) : MAE naïf J-7
+  341,8 ; moyenne saisonnière 299,5 ; **LightGBM 171,7 lignes/jour (−49,8 % vs naïf)**,
+  RMSE 345,9, MAPE 8,6 %, WAPE 8,8 %.

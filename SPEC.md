@@ -118,7 +118,7 @@ Exclu :
 - Effort conseillé : high (validation temporelle, fuite de données)
 - Branche : `phase-3-forecast`
 
-### J5 — API FastAPI
+### J5 — API FastAPI  ✅
 - Livrable : `api/` (`/health`, `/warehouse`, `/orders/sample`, `/optimize-route`, `/forecast`,
   `/benchmarks`), schémas Pydantic, logs JSON avec identifiant de requête, tests httpx.
 - Critères vérifiables : codes 200/422/404 testés ; OpenAPI disponible sur `/docs`.
@@ -127,7 +127,7 @@ Exclu :
 - Effort conseillé : medium
 - Branche : `phase-4-api-front`
 
-### J6 — Front Vue 3 + TypeScript
+### J6 — Front Vue 3 + TypeScript  ✅
 - Livrable : `frontend/` (vue Trajets : choix d'une commande et plan SVG naïf vs optimisé ;
   vue Tableau de bord : gains du benchmark, prévision et effectif), tests Vitest.
 - Critères vérifiables : `npm run check` = 0 ; capture d'écran avec l'API réelle.
@@ -191,6 +191,14 @@ Exclu :
   du cœur métier (`cli_forecast.py`), section `staffing` du YAML réellement lue par le service.
 - **M5 agrégé par magasin** (10 séries ; option `level: category`) : un magasin ≈ un site de préparation,
   unités vendues ≈ lignes. Source par défaut = synthétique (API stable et reproductible).
+
+- **API** : fabrique `create_app` (aucun effet de bord à l'import), modèles de prévision entraînés pour
+  des horizons standard (7, 14, 28, 42, 60 j) puis tronqués (cache borné), erreurs 500 génériques avec
+  `request_id` (détails seulement dans les logs), `order_id` canonique `CMD-NNNNNN`.
+- **Front** : URL de l'API toujours relative (`/api`) ; le proxy transmet aussi `/openapi.json` pour que
+  Swagger UI fonctionne derrière `/api/docs`. Valeurs par défaut de productivité lues depuis l'API.
+- **Session interrompue** par une limite d'utilisation pendant la revue de J6 : revue relancée à la
+  reprise, aucun travail perdu (tout était sur disque).
 
 ## Écarts avec le prompt d'origine (et pourquoi)
 

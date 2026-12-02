@@ -1,0 +1,124 @@
+name: Deploy
+
+# Après un merge sur main : vérification complète (CI), build et push des images dans l'ACR,
+# puis mise à jour des Container Apps. Authentification Azure par OIDC : aucun secret stocké.
+# Tant que les variables Azure ne sont pas configurées, le déploiement est sauté proprement.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  config:
+    name: Configuration Azure présente ?
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - id: check
+        env:
+          CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          ACR_NAME: ${{ vars.ACR_NAME }}
+        run: |
+          if [ -n "$CLIENT_ID" ] && [ -n "$ACR_NAME" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Déploiement sauté::Variables AZURE_CLIENT_ID / ACR_NAME absentes (voir docs/DEPLOIEMENT.md)."
+          fi
+
+  deploy:
+    name: Build, push et déploiement
+    needs: [ci, config]
+    if: needs.config.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.urls.outputs.web }}
+    permissions:
+      contents: read
+      id-token: write # jeton OIDC pour azure/login
+    env:
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      API_APP: ${{ vars.API_APP_NAME }}
+      WEB_APP: ${{ vars.WEB_APP_NAME }}
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connexion à Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Connexion au registre
+        run: az acr login --name "$ACR_NAME"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build et push de l'image API
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/api.Dockerfile
+          push: true
+          tags: ${{ vars.ACR_NAME }}.azurecr.io/warehouse-optimizer-api:${{ github.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build et push de l'image front
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          tags: ${{ vars.ACR_NAME }}.azurecr.io/warehouse-optimizer-web:${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Mise à jour des Container Apps
+        id: update
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt
+          if ! az containerapp show -n "$API_APP" -g "$RESOURCE_GROUP" --output none 2>/dev/null; then
+            # Premier déploiement : les images sont poussées, les applications seront créées
+            # par `terraform apply -var api_image=... -var web_image=...` (docs/DEPLOIEMENT.md).
+            echo "::notice title=Images poussées::Container Apps absentes : lancez le 2e terraform apply avec le tag $TAG."
+            echo "deployed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          az containerapp update -n "$API_APP" -g "$RESOURCE_GROUP" \
+            --image "$ACR_NAME.azurecr.io/warehouse-optimizer-api:$TAG" --output none
+          az containerapp update -n "$WEB_APP" -g "$RESOURCE_GROUP" \
+            --image "$ACR_NAME.azurecr.io/warehouse-optimizer-web:$TAG" --output none
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: URLs
+        id: urls
+        if: steps.update.outputs.deployed == 'true'
+        run: |
+          web=$(az containerapp show -n "$WEB_APP" -g "$RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)
+          echo "web=https://$web" >> "$GITHUB_OUTPUT"
+
+      - name: "Test de fumée (démarrage à froid possible, min_replicas = 0)"
+        if: steps.update.outputs.deployed == 'true'
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS "${{ steps.urls.outputs.web }}/api/health"; then exit 0; fi
+            sleep 15
+          done
+          echo "::error::/api/health ne répond pas"
+          exit 1

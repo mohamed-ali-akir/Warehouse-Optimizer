@@ -54,7 +54,8 @@ Chaque décision suit le même format : **contexte**, **décision**, **alternati
 
 - **Contexte** : sans optimum connu, on ne peut pas savoir si un solveur est bon.
 - **Décision** : une programmation dynamique exacte, Held-Karp en O(n²·2ⁿ), calcule l'optimum des
-  commandes de 12 lignes ou moins. Le benchmark mesure l'écart d'OR-Tools et du S-shape à cet optimum.
+  petites commandes (jusqu'à 12 lignes ; le benchmark l'utilise pour celles de 10 lignes ou moins,
+  soit 564 commandes). Le benchmark mesure l'écart d'OR-Tools et du S-shape à cet optimum.
 - **Alternative écartée** : la force brute (n!), impraticable au-delà de 9 points.
 - **Conséquences** : la qualité de la solution est **prouvée** sur les petites commandes, et pas
   seulement supposée.
@@ -125,7 +126,7 @@ Chaque décision suit le même format : **contexte**, **décision**, **alternati
 ### D10 — FastAPI, Vue 3 et proxy `/api`
 
 - **API** : FastAPI génère la validation et la documentation OpenAPI à partir des types Pydantic.
-  Flask demanderait plus de code ; Django REST est trop lourd pour 6 endpoints.
+  Flask demanderait plus de code ; Django REST est trop lourd pour 7 endpoints.
 - **Front** : Vue 3 avec la Composition API et TypeScript strict. Les types sont calqués sur les
   schémas Pydantic.
 - **Proxy** : le front appelle toujours `/api`. En développement, c'est le proxy de Vite qui relaie ;

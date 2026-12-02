@@ -187,7 +187,7 @@ gratuites.
 - La prévision utilise par défaut un **jeu synthétique** : 3 ans, 4 catégories, fériés français,
   soldes, Black Friday.
 - Le **jeu public M5** (ventes de détail, compétition Kaggle) peut le remplacer :
-  `forecast-eval --source m5` après téléchargement.
+  `uv run warehouse-optimizer forecast-eval --source m5` après téléchargement.
 
 ## Limites et pistes d'amélioration
 

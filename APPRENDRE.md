@@ -43,7 +43,7 @@ Validation : `make coverage-html && test -f htmlcov/index.html && echo OK`.
 |---|---|---|
 | **Entrepôt à un bloc** (allées parallèles + allée transversale avant et arrière) | Plusieurs blocs, layout libre en graphe | C'est le cadre standard des articles de recherche sur le routage. Le plus court chemin y a une formule exacte et l'heuristique S-shape y est bien définie. |
 | **Validation par Pydantic** (`extra="forbid"`, bornes) | Lire le YAML en `dict` sans contrôle | Une faute de frappe (`colour:`) ou une longueur négative est rejetée avec le chemin du champ fautif, au lieu de planter plus loin. |
-| **Popularité « rang-taille »** : la référence de rang *r* a un poids ∝ *r*^(−1/α) | Tirer des poids aléatoires dans une loi de Pareto | Le résultat est déterministe et lisible : avec α = 1, les 20 % de références les plus vendues font environ 80 % de la demande (79 % mesuré ici). |
+| **Popularité « rang-taille »** : la référence de rang *r* a un poids ∝ *r*^(−1/α) | Tirer des poids aléatoires dans une loi de Pareto | Le résultat est déterministe et lisible : avec α = 1, les 20 % de références les plus vendues font environ 80 % de la demande (79 % en théorie, 76 % mesuré sur 1 000 commandes simulées). |
 | **Graine explicite** (`numpy.random.Generator`) | `random.random()` global | Mêmes commandes à chaque exécution : benchmark reproductible, tests stables. |
 
 Le nombre de lignes par commande suit une loi **géométrique décalée** : beaucoup de petites

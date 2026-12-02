@@ -68,6 +68,20 @@ Exclu :
    proprement sans configuration Azure).
 9. README, `docs/DECISIONS.md` et `APPRENDRE.md` sont complets, et une PR est ouverte par phase.
 
+### Preuves (état final)
+
+| # | Critère | Preuve |
+|---|---|---|
+| 1 | `make check` = 0 | 283 tests Python (couverture 98,7 %), 30 tests Vitest, eslint, vue-tsc, build : `make check : OK` |
+| 2 | Benchmark 1 000 commandes | `results/benchmark.json` : OR-Tools −51,6 % vs naïf, −13,9 % vs S-shape ; graphiques `docs/img/benchmark_*.png` |
+| 3 | Évaluation des prévisions | `results/forecast_metrics.json` : MAE LightGBM 171,7 contre 341,8 pour le naïf (12 coupures) |
+| 4 | API | curl `/health`, `/optimize-route`, `/forecast`, `/benchmarks` en local et à travers nginx (docker compose) |
+| 5 | Front | captures Playwright `docs/img/app_trajets.png`, `app_dashboard.png`, `demo.gif` (API réelle) |
+| 6 | Docker | images construites, `docker compose up` : 2 conteneurs `healthy`, non-root |
+| 7 | Terraform | `terraform fmt -check` et `terraform validate` OK (azurerm 4.81, azuread 3.10), aucun secret |
+| 8 | Workflows | `actionlint` OK ; déploiement sauté sans `vars.AZURE_CLIENT_ID` |
+| 9 | Docs et PR | README, `docs/DECISIONS.md`, `docs/DEPLOIEMENT.md`, `docs/ENTRETIEN.md`, `APPRENDRE.md` ; PR #1 à #6 |
+
 ## Jalons
 
 ### J1 — Socle et outillage ✅
@@ -147,7 +161,7 @@ Exclu :
 - Effort conseillé : high (sécurité cloud, aucun secret)
 - Branche : `phase-5-docker-cloud-ci`
 
-### J8 — Documentation
+### J8 — Documentation  ✅
 - Livrable : README recruteur (résultats, capture/GIF, Mermaid, lancement en une commande,
   choix, limites), `docs/DECISIONS.md`, `docs/DEPLOIEMENT.md`, `APPRENDRE.md` finalisé.
 - Critères vérifiables : chiffres du README = `results/*.json` ; liens valides.

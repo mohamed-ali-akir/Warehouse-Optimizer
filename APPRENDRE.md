@@ -97,3 +97,43 @@ Validation : `uv run pytest exercises/test_ex3_return.py -q`.
 2. *Pourquoi ne pas toujours utiliser l'optimum exact ?* → Held-Karp coûte O(n²·2ⁿ) : 10 points
    prennent environ 40 ms, mais 25 points demanderaient des heures et des gigaoctets de mémoire.
    C'est le compromis classique entre exactitude et temps de calcul.
+
+---
+
+## J4 — Prévision de la demande
+
+### Choix techniques
+
+| Choix | Alternatives écartées | Pourquoi |
+|---|---|---|
+| **Jeu synthétique déterministe** (graine) par défaut, M5 en option | Uniquement M5, données d'entreprise | Tout marche sans compte Kaggle ni téléchargement, les chiffres sont reproductibles, et aucune donnée réelle d'entreprise n'est utilisée. |
+| **Deux modèles de référence** (naïf « semaine précédente », moyenne des 4 derniers mêmes jours) | Comparer LightGBM à rien | Un modèle complexe n'a de valeur que s'il bat un modèle simple : la référence donne l'échelle. |
+| **LightGBM global** (un modèle pour toutes les séries) avec calendrier et lags ≥ horizon | ARIMA/Prophet par série, réseau de neurones | Rapide, apprend les effets communs (Black Friday, lundis chargés) sur plus de données, utilise les fériés et promotions connus à l'avance. Prophet ajouterait une dépendance lourde. |
+| **Validation à origine glissante** (12 coupures de 14 jours) | K-fold aléatoire, un seul découpage train/test | Le K-fold apprend sur le futur et donne des scores trop optimistes ; plusieurs coupures évitent de juger sur une seule période chanceuse. |
+| **MAE + WAPE**, MAPE qui ignore les jours à 0 | MAPE seule | L'entrepôt est fermé le dimanche et les fériés (y = 0) : la MAPE n'y est pas définie. La MAE se traduit directement en préparateurs. |
+| **Comparaison équitable** : tous les modèles prévoient 0 un jour connu comme fermé | Laisser les références prévoir un volume un jour férié | Sinon LightGBM gagnerait « gratuitement » sur les fériés et son gain serait surestimé (détecté en revue de code : le gain est passé de 56 % à 50 %). |
+| **Effectif = arrondi supérieur** de lignes × (1 + marge) / (120 lignes/h × 7 h) | Arrondi classique | Arrondir à l'inférieur laisse des commandes non préparées ; la marge absorbe l'erreur de prévision. |
+
+La **fuite de données** est le piège principal : un test modifie toutes les valeurs après la date de
+coupure et vérifie que les prévisions ne changent pas d'un chiffre
+(`tests/forecast/test_forecast_validation.py`).
+
+**Résultat** (jeu synthétique, horizon 14 jours, 12 coupures) : MAE naïf 342, moyenne saisonnière 300,
+LightGBM **172** lignes/jour (−50 % vs naïf), MAPE de LightGBM 8,6 %.
+
+### Exercice
+
+Implémente la métrique **sMAPE** (MAPE symétrique, robuste aux zéros) dans `exercises/ex4_smape.py`.
+Validation : `uv run pytest exercises/test_ex4_smape.py -q`.
+
+### Questions d'entretien
+
+1. *Pourquoi ne pas utiliser une validation croisée aléatoire pour une série temporelle ?* → Elle
+   mélange passé et futur : le modèle apprend sur des jours postérieurs à ceux qu'il prévoit, ce qui
+   est impossible en production, et le score obtenu est trop optimiste. On valide donc à origine
+   glissante : apprentissage avant la coupure, test juste après.
+2. *Qu'est-ce qu'une fuite de données et comment l'as-tu évitée ?* → C'est utiliser pendant
+   l'apprentissage une information qu'on n'aura pas au moment de prévoir. Ici, les lags sont au moins
+   égaux à l'horizon (prévoir à 14 jours n'utilise que des valeurs vieilles d'au moins 14 jours),
+   seules les colonnes de calendrier connues à l'avance sont données pour les jours futurs, et un
+   test automatique le prouve.

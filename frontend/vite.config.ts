@@ -13,6 +13,7 @@ export default defineConfig({
       "/api": {
         target: apiTarget,
         changeOrigin: true,
+        headers: { "X-Forwarded-Prefix": "/api" },
         rewrite: (path) => path.replace(/^\/api/, ""),
       },
       // Swagger UI (/api/docs) loads the schema from the absolute path /openapi.json.

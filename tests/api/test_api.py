@@ -42,6 +42,22 @@ def test_openapi_documents_all_endpoints(client: TestClient) -> None:
     assert client.get("/docs").status_code == 200
 
 
+def test_docs_work_behind_the_api_prefix(client: TestClient) -> None:
+    direct = client.get("/openapi.json").json()
+    assert "servers" not in direct
+    proxied = client.get("/openapi.json", headers={"X-Forwarded-Prefix": "/api"}).json()
+    assert proxied["servers"] == [{"url": "/api"}]
+    assert "/api/openapi.json" in client.get("/docs", headers={"X-Forwarded-Prefix": "/api"}).text
+    assert (
+        "'/openapi.json'" in client.get("/docs").text
+        or '"/openapi.json"' in client.get("/docs").text
+    )
+    assert client.get("/redoc").status_code == 200
+    # Malformed prefixes are ignored.
+    bad = client.get("/openapi.json", headers={"X-Forwarded-Prefix": "javascript:alert(1)"})
+    assert "servers" not in bad.json()
+
+
 def test_invalid_warehouse_config_fails_at_startup(tmp_path: Path) -> None:
     bad = tmp_path / "bad.yaml"
     bad.write_text("aisles: 3\n", encoding="utf-8")

@@ -1,4 +1,7 @@
-"""CLI command ``warehouse-optimizer forecast-eval`` (registered in ``warehouse_optimizer.cli``)."""
+"""CLI command ``warehouse-optimizer forecast-eval`` (registered in ``warehouse_optimizer.cli``).
+
+Kept outside the ``forecast`` package: the business core does not depend on the CLI.
+"""
 
 import json
 from enum import StrEnum
@@ -8,11 +11,12 @@ from typing import Annotated
 
 import typer
 
-from warehouse_optimizer.forecast.config import DEFAULT_CONFIG_PATH, ForecastConfig, load_config
+from warehouse_optimizer.forecast.config import default_config, load_config
 from warehouse_optimizer.forecast.data import load_dataset
 from warehouse_optimizer.forecast.models import MODEL_NAMES, make_model
 from warehouse_optimizer.forecast.report import build_report, format_table, plot_backtest
 from warehouse_optimizer.forecast.validation import backtest
+from warehouse_optimizer.paths import DOCS_IMG_DIR, RESULTS_DIR, resolve
 
 
 class SourceOption(StrEnum):
@@ -35,18 +39,21 @@ def forecast_eval(
         int | None, typer.Option(min=1, help="Nombre de coupures de la validation temporelle.")
     ] = None,
     config: Annotated[
-        Path, typer.Option(help="Fichier de configuration YAML.")
-    ] = DEFAULT_CONFIG_PATH,
-    output: Annotated[Path, typer.Option(help="Fichier JSON des métriques.")] = Path(
-        "results/forecast_metrics.json"
-    ),
+        Path | None,
+        typer.Option(help="Fichier de configuration YAML (défaut : configs/forecast.yaml)."),
+    ] = None,
+    output: Annotated[Path, typer.Option(help="Fichier JSON des métriques.")] = RESULTS_DIR
+    / "forecast_metrics.json",
     plot: Annotated[
         Path, typer.Option(help="Graphique PNG (réel vs prévisions, MAE par modèle).")
-    ] = Path("docs/img/forecast_backtest.png"),
+    ] = DOCS_IMG_DIR / "forecast_backtest.png",
 ) -> None:
     """Évalue les 3 modèles de prévision par validation temporelle (origine glissante)."""
     try:
-        cfg = load_config(config) if config.is_file() else ForecastConfig()
+        cfg = default_config() if config is None else load_config(resolve(config))
+    except FileNotFoundError as exc:
+        typer.secho(f"Configuration introuvable : {config}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from exc
     except ValueError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from exc

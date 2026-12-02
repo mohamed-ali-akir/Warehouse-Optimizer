@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from warehouse_optimizer.forecast.data import (
     DEFAULT_CACHE_DIR,
@@ -19,8 +19,9 @@ from warehouse_optimizer.forecast.data import (
 )
 from warehouse_optimizer.forecast.models import LightGBMParams
 from warehouse_optimizer.forecast.staffing import StaffingParams
+from warehouse_optimizer.paths import CONFIG_DIR, PROJECT_ROOT
 
-DEFAULT_CONFIG_PATH = Path("configs/forecast.yaml")
+DEFAULT_CONFIG_PATH = CONFIG_DIR / "forecast.yaml"
 
 
 class _Strict(BaseModel):
@@ -31,8 +32,8 @@ class SyntheticConfig(_Strict):
     """Synthetic data generator."""
 
     seed: int = SYNTHETIC_SEED
-    start: date = SYNTHETIC_START
-    days: int = Field(default=SYNTHETIC_DAYS, ge=120)
+    start: date = Field(default=SYNTHETIC_START, ge=date(1990, 1, 1), le=date(2100, 1, 1))
+    days: int = Field(default=SYNTHETIC_DAYS, ge=120, le=20 * 366)
 
 
 class M5Config(_Strict):
@@ -41,6 +42,12 @@ class M5Config(_Strict):
     raw_dir: Path = DEFAULT_M5_DIR
     cache_dir: Path = DEFAULT_CACHE_DIR
     level: Literal["store", "category"] = "store"
+
+    @field_validator("raw_dir", "cache_dir")
+    @classmethod
+    def _from_project_root(cls, value: Path) -> Path:
+        """Relative paths are relative to the project root, not to the working directory."""
+        return value if value.is_absolute() else PROJECT_ROOT / value
 
 
 class BacktestConfig(_Strict):
@@ -89,3 +96,10 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> ForecastConfig:
         return ForecastConfig.model_validate(raw)
     except ValidationError as exc:
         raise ValueError(f"Configuration invalide dans {path} :\n{exc}") from exc
+
+
+def default_config() -> ForecastConfig:
+    """Configuration of ``configs/forecast.yaml`` if present, else the code defaults."""
+    if DEFAULT_CONFIG_PATH.is_file():
+        return load_config(DEFAULT_CONFIG_PATH)
+    return ForecastConfig()

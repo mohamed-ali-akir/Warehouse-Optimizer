@@ -56,6 +56,9 @@ extend-exclude = ["notebooks", "frontend", ".claude/worktrees"]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PL", "PT", "C4", "PTH"]
 ignore = ["PLR0913", "PLR0917", "PLR2004", "RUF001", "RUF002", "RUF003"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["warehouse_optimizer", "tests", "exercises"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR2004", "S101"]
 "exercises/**" = ["PLR2004"]

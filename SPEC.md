@@ -70,7 +70,7 @@ Exclu :
 
 ## Jalons
 
-### J1 — Socle et outillage
+### J1 — Socle et outillage ✅
 - Livrable : structure `src/`, `pyproject.toml` (toutes les dépendances), `Makefile`
   (`make check`), CLAUDE.md, `.claude/` (hooks, permissions, relecteur, règles),
   `.env.example`, CI GitHub Actions minimale, premier test.

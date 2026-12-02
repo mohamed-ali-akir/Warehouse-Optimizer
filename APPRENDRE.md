@@ -32,3 +32,34 @@ Validation : `make coverage-html && test -f htmlcov/index.html && echo OK`.
    verrou, une nouvelle version d'une librairie peut casser la CI ou la prod du jour au lendemain.
 2. *Une couverture de 100 % garantit-elle l'absence de bugs ?* → Non : elle dit quelles lignes
    ont été exécutées, pas si les assertions sont pertinentes ni si tous les cas limites sont testés.
+
+---
+
+## J2 — Simulation de l'entrepôt
+
+### Choix techniques
+
+| Choix | Alternatives écartées | Pourquoi |
+|---|---|---|
+| **Entrepôt à un bloc** (allées parallèles + allée transversale avant et arrière) | Plusieurs blocs, layout libre en graphe | C'est le cadre standard des articles de recherche sur le routage. Le plus court chemin y a une formule exacte et l'heuristique S-shape y est bien définie. |
+| **Validation par Pydantic** (`extra="forbid"`, bornes) | Lire le YAML en `dict` sans contrôle | Une faute de frappe (`colour:`) ou une longueur négative est rejetée avec le chemin du champ fautif, au lieu de planter plus loin. |
+| **Popularité « rang-taille »** : la référence de rang *r* a un poids ∝ *r*^(−1/α) | Tirer des poids aléatoires dans une loi de Pareto | Le résultat est déterministe et lisible : avec α = 1, les 20 % de références les plus vendues font environ 80 % de la demande (79 % mesuré ici). |
+| **Graine explicite** (`numpy.random.Generator`) | `random.random()` global | Mêmes commandes à chaque exécution : benchmark reproductible, tests stables. |
+
+Le nombre de lignes par commande suit une loi **géométrique décalée** : beaucoup de petites
+commandes et une longue traîne de grosses commandes, comme en e-commerce.
+
+### Exercice
+
+Complète `exercises/ex2_abc.py` : la **classification ABC** des références, très utilisée pour
+décider où ranger les produits (les « A » près de l'expédition).
+Validation : `uv run pytest exercises/test_ex2_abc.py -q`.
+
+### Questions d'entretien
+
+1. *Pourquoi une loi de Pareto pour la popularité des produits ?* → En logistique, la demande est
+   très concentrée : quelques références font l'essentiel des lignes (règle des 80/20). Ignorer cet
+   effet donnerait des commandes trop dispersées dans l'entrepôt et fausserait les gains mesurés.
+2. *Comment rendre une simulation aléatoire reproductible ?* → En fixant la graine du générateur et
+   en ne passant que par lui. Ici, les mêmes paramètres redonnent exactement les mêmes commandes,
+   et c'est testé (`test_same_seed_same_orders`).

@@ -106,6 +106,9 @@ class Forecaster(ABC):
         """Forecast the ``horizon`` days after the last observed day."""
         grid = self._future_grid(horizon, future)
         values = np.clip(self._predict(grid), 0.0, None)
+        if "is_open" in grid:
+            # A closed day (Sunday, public holiday) is known in advance: nothing to pick.
+            values = np.where(grid["is_open"].fillna(1).to_numpy() == 0, 0.0, values)
         out = grid.loc[:, ["date", "series_id"]].copy()
         out["y_pred"] = values
         return out
@@ -247,7 +250,8 @@ class LightGBMForecaster(Forecaster):
         usable = target.notna() & feats.notna().all(axis=1)
         if usable.sum() < 50:
             msg = (
-                f"not enough history for LightGBM (need > {self.min_lag + 2 * _LEVEL_WINDOW} days)"
+                "not enough history for LightGBM: at least 50 usable rows are needed "
+                f"(> {self.min_lag + _LEVEL_WINDOW + 7 * _LAG_WEEKS} days per series)"
             )
             raise ValueError(msg)
         features = feats.drop(columns=["level"])
@@ -299,7 +303,13 @@ class LightGBMForecaster(Forecaster):
         future_rows = combined[is_future]
         raw = self._booster.predict(future_feats.drop(columns=["level"]))
         ratio = np.asarray(raw, dtype=np.float64)
-        values = ratio * future_feats["level"].fillna(0.0).to_numpy(dtype=np.float64)
+        level = future_feats["level"]
+        missing = future_rows.loc[level.isna().to_numpy() | (level <= 0).to_numpy(), "series_id"]
+        if not missing.empty:
+            ids = ", ".join(sorted({str(x) for x in missing}))
+            msg = f"not enough recent history to forecast series: {ids}"
+            raise ValueError(msg)
+        values = ratio * level.to_numpy(dtype=np.float64)
         values = np.where(future_rows["is_open"].to_numpy() == 0, 0.0, values)
         # Back to the order of the grid.
         ordered = pd.Series(values, index=future_rows.index)

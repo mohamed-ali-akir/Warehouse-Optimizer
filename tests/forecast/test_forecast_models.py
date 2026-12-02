@@ -149,3 +149,22 @@ def test_lightgbm_predict_requires_fit() -> None:
     model = LightGBMForecaster(7)
     with pytest.raises(RuntimeError, match="fit"):
         model._predict(pd.DataFrame({"date": [], "series_id": []}))
+
+
+def test_baselines_forecast_zero_on_known_closed_days() -> None:
+    model = NaiveLastWeek().fit(_toy_history(weeks=3))
+    dates = pd.date_range("2024-01-22", periods=3, freq="D")
+    calendar = pd.DataFrame({"date": dates, "series_id": "s", "is_open": [1, 0, 1]})
+    pred = model.predict(3, future=calendar)
+    assert pred["y_pred"].tolist() == [20, 0, 22]
+
+
+def test_lightgbm_refuses_series_without_recent_level(small_history: pd.DataFrame) -> None:
+    train = small_history[small_history["date"] < pd.Timestamp("2024-06-15")]
+    ids = sorted(train["series_id"].unique())
+    # The second series only has 20 days of history: its level cannot be computed.
+    late = train[train["series_id"] == ids[1]].tail(20)
+    mixed = pd.concat([train[train["series_id"] == ids[0]], late])
+    model = LightGBMForecaster(14, FAST_LGBM).fit(mixed)
+    with pytest.raises(ValueError, match="recent history"):
+        model.predict(14)

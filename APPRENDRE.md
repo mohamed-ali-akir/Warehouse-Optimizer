@@ -137,3 +137,62 @@ Validation : `uv run pytest exercises/test_ex4_smape.py -q`.
    égaux à l'horizon (prévoir à 14 jours n'utilise que des valeurs vieilles d'au moins 14 jours),
    seules les colonnes de calendrier connues à l'avance sont données pour les jours futurs, et un
    test automatique le prouve.
+
+---
+
+## J5 — API FastAPI
+
+### Choix techniques
+
+| Choix | Alternatives écartées | Pourquoi |
+|---|---|---|
+| **FastAPI + Pydantic** | Flask, Django REST | Validation automatique des entrées, documentation OpenAPI générée (`/docs`) à partir des types, très peu de code. |
+| **Fabrique `create_app(settings)`** et routeur séparé | Une application globale configurée à l'import | Les tests créent une application isolée avec leurs propres réglages ; importer le module n'a aucun effet de bord. |
+| **Bornes sur toutes les entrées** (taille des listes, graine, horizon, temps OR-Tools) | Faire confiance au client | Une API publique doit résister aux requêtes abusives : chaque paramètre coûteux est borné, et les modèles ne sont entraînés que pour quelques horizons standard (cache). |
+| **Logs JSON + `X-Request-ID`** | `print`, logs texte | Une ligne JSON par requête est exploitable directement dans Azure Log Analytics ; l'identifiant relie une erreur 500 côté client à sa trace côté serveur. |
+
+Les erreurs sont traduites précisément : 404 (commande ou série inconnue), 422 (entrée invalide),
+503 (jeu M5 absent), 500 générique **sans détail interne** (le détail est dans les logs).
+
+### Exercice
+
+Ajoute l'endpoint **`GET /orders/{order_id}`**.
+Validation : `uv run pytest exercises/test_ex5_order_endpoint.py -q`.
+
+### Questions d'entretien
+
+1. *Quelle différence entre 400, 404, 422 et 500 ?* → 4xx = erreur du client (404 ressource
+   inexistante, 422 données invalides), 5xx = erreur du serveur. Mal classer une erreur trompe le client
+   et la supervision.
+2. *Pourquoi l'endpoint `/optimize-route` est-il déclaré avec `def` et non `async def` ?* → OR-Tools
+   calcule de façon bloquante (CPU). Avec `def`, FastAPI l'exécute dans un pool de threads et la boucle
+   asynchrone reste libre pour les autres requêtes.
+
+---
+
+## J6 — Front Vue 3 + TypeScript
+
+### Choix techniques
+
+| Choix | Alternatives écartées | Pourquoi |
+|---|---|---|
+| **Vue 3 (Composition API) + TypeScript + Vite** | React, Angular | Demandé par le projet ; `<script setup>` est concis, Vite démarre instantanément. |
+| **Plan en SVG** calculé à partir de `/warehouse` | Image PNG générée par l'API | Le plan reste net à toute taille, chaque point a une infobulle, et la géométrie est testée (`geometry.ts`). |
+| **Appels via un proxy `/api`** (Vite en dev, nginx en prod) | URL de l'API écrite dans le code | Même image Docker partout, pas de CORS, pas d'URL figée au build. |
+| **Types TypeScript calqués sur les schémas Pydantic** | `any` | Une incohérence entre front et API est détectée par `vue-tsc`, pas en production. |
+| **Chart.js** avec couleurs par méthode | Bibliothèque lourde (ECharts), graphiques maison | Léger ; une méthode a toujours la même couleur (orange = naïf, vert = S-shape, bleu = OR-Tools), sur le plan comme sur les graphiques. |
+
+Les tests Vitest simulent l'API (`vi.mock`) : on vérifie ce que voit l'utilisateur (gains affichés,
+signe correct quand une méthode est pire, erreur affichée, ancien résultat effacé après une erreur).
+
+### Exercice
+
+Voir `frontend/exercises.md` : afficher la **durée de marche** estimée sous chaque distance.
+
+### Questions d'entretien
+
+1. *Pourquoi tester un composant avec une API simulée ?* → Le test est rapide, déterministe et ne
+   dépend pas d'un serveur ; on teste le comportement du front (affichage, erreurs), l'API ayant ses
+   propres tests.
+2. *Comment le front gère-t-il deux requêtes lancées l'une après l'autre ?* → `useAsync` numérote les
+   appels : seule la réponse du dernier est affichée, même si une réponse plus ancienne arrive après.

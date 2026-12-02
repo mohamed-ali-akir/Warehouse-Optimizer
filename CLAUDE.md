@@ -19,7 +19,7 @@ Plan et état d'avancement : `SPEC.md` (jalons, décisions). Suivi de session : 
 - Code Python typé (`mypy --strict`), pas de `Any` implicite, pas de `# type: ignore` sans raison écrite à côté.
 - Fonctions pures dans `warehouse/`, `routing/`, `forecast/` ; l'API et la CLI ne font qu'orchestrer.
 - Toute aléatoire passe par un `numpy.random.Generator` créé à partir d'une graine explicite.
-- Unités : mètres pour les distances, secondes pour les temps (suffixes `_m`, `_s`, `_ms`).
+- Unités : mètres et secondes. Suffixes `_m`, `_s`, `_ms` obligatoires dans la config YAML, les schémas d'API et les JSON de résultats (en interne, la géométrie de `Warehouse` est en mètres).
 - Commits petits, préfixés par le jalon : `J3: ajoute l'heuristique S-shape`.
 - Les exercices de `exercises/` ne font pas partie de `make check` ; ne pas les résoudre à la place de l'utilisateur.
 

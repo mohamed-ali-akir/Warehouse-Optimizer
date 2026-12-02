@@ -50,7 +50,7 @@ packages = ["src/warehouse_optimizer"]
 line-length = 100
 target-version = "py313"
 src = ["src", "tests"]
-extend-exclude = ["notebooks", "frontend"]
+extend-exclude = ["notebooks", "frontend", ".claude/worktrees"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PL", "PT", "C4", "PTH"]

@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Protocol
 
 COMPETITION = "m5-forecasting-accuracy"
-DEFAULT_DEST = Path("data/raw/m5")
+DEFAULT_DEST = Path(__file__).resolve().parents[1] / "data" / "raw" / "m5"
 CALENDAR_FILE = "calendar.csv"
 SALES_FILES = ("sales_train_evaluation.csv", "sales_train_validation.csv")
 FILES_TO_EXTRACT = (CALENDAR_FILE, *SALES_FILES)
@@ -104,7 +104,11 @@ def present_files(dest: Path) -> bool:
 
 
 def extract_archive(archive: Path, dest: Path) -> list[Path]:
-    """Extract the useful files of the competition archive, then delete it."""
+    """Extract the useful files of the competition archive, then delete it.
+
+    The archive is kept when the expected files are missing, so that it can be inspected
+    without downloading ~450 MB again.
+    """
     extracted: list[Path] = []
     with zipfile.ZipFile(archive) as zf:
         names = set(zf.namelist())
@@ -112,9 +116,12 @@ def extract_archive(archive: Path, dest: Path) -> list[Path]:
             if name in names:
                 zf.extract(name, dest)
                 extracted.append(dest / name)
-    archive.unlink()
     if not present_files(dest):
-        raise DownloadError(f"L'archive {archive.name} ne contient pas les fichiers M5 attendus.")
+        raise DownloadError(
+            f"L'archive {archive.name} ne contient pas les fichiers M5 attendus "
+            f"(archive conservée dans {archive.parent})."
+        )
+    archive.unlink()
     return extracted
 
 

@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Installer Python et les dépendances
+        run: |
+          uv python install 3.13
+          uv sync --frozen
+      - name: Lint et format
+        run: make lint
+      - name: Types
+        run: make typecheck
+      - name: Tests et couverture
+        run: uv run pytest --cov --cov-report=term --cov-report=xml

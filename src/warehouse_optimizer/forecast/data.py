@@ -45,6 +45,8 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from warehouse_optimizer.paths import PROJECT_ROOT
+
 CALENDAR_COLUMNS: tuple[str, ...] = ("is_open", "is_holiday", "is_promo", "event")
 DATASET_COLUMNS: tuple[str, ...] = ("date", "series_id", "y", *CALENDAR_COLUMNS)
 
@@ -65,32 +67,29 @@ _FIXED_HOLIDAYS: tuple[tuple[int, int], ...] = (
     (11, 11),  # Armistice
     (12, 25),  # Noël
 )
-# Easter-based holidays: (Easter Monday, Ascension Thursday, Whit Monday).
-_MOVABLE_HOLIDAYS: dict[int, tuple[date, date, date]] = {
-    2020: (date(2020, 4, 13), date(2020, 5, 21), date(2020, 6, 1)),
-    2021: (date(2021, 4, 5), date(2021, 5, 13), date(2021, 5, 24)),
-    2022: (date(2022, 4, 18), date(2022, 5, 26), date(2022, 6, 6)),
-    2023: (date(2023, 4, 10), date(2023, 5, 18), date(2023, 5, 29)),
-    2024: (date(2024, 4, 1), date(2024, 5, 9), date(2024, 5, 20)),
-    2025: (date(2025, 4, 21), date(2025, 5, 29), date(2025, 6, 9)),
-    2026: (date(2026, 4, 6), date(2026, 5, 14), date(2026, 5, 25)),
-    2027: (date(2027, 3, 29), date(2027, 5, 6), date(2027, 5, 17)),
-    2028: (date(2028, 4, 17), date(2028, 5, 25), date(2028, 6, 5)),
-}
-HOLIDAY_YEARS: tuple[int, int] = (min(_MOVABLE_HOLIDAYS), max(_MOVABLE_HOLIDAYS))
+
+
+def easter_sunday(year: int) -> date:
+    """Easter Sunday (Gregorian calendar, anonymous "Meeus/Jones/Butcher" algorithm)."""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = divmod(b, 4)
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l_ = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l_) // 451
+    month, day = divmod(h + l_ - 7 * m + 114, 31)
+    return date(year, month, day + 1)
 
 
 def french_public_holidays(year: int) -> frozenset[date]:
-    """Return the 11 French public holidays (metropolitan France) of ``year``.
-
-    Raises:
-        ValueError: if the year is outside the hard-coded range.
-    """
-    if year not in _MOVABLE_HOLIDAYS:
-        msg = f"French holidays are only known for {HOLIDAY_YEARS[0]}-{HOLIDAY_YEARS[1]}"
-        raise ValueError(msg)
+    """Return the 11 French public holidays (metropolitan France) of ``year``."""
+    if year < 1583:
+        raise ValueError("calendrier grégorien uniquement (année >= 1583)")
+    easter = easter_sunday(year)
+    movable = {easter + timedelta(days=offset) for offset in (1, 39, 50)}
     fixed = {date(year, m, d) for m, d in _FIXED_HOLIDAYS}
-    return frozenset(fixed | set(_MOVABLE_HOLIDAYS[year]))
+    return frozenset(fixed | movable)
 
 
 def _nth_weekday(year: int, month: int, weekday: int, n: int) -> date:
@@ -307,8 +306,8 @@ def generate_synthetic(
 
 M5_SALES_FILES: tuple[str, ...] = ("sales_train_evaluation.csv", "sales_train_validation.csv")
 M5_CALENDAR_FILE = "calendar.csv"
-DEFAULT_M5_DIR = Path("data/raw/m5")
-DEFAULT_CACHE_DIR = Path("data/processed")
+DEFAULT_M5_DIR = PROJECT_ROOT / "data" / "raw" / "m5"
+DEFAULT_CACHE_DIR = PROJECT_ROOT / "data" / "processed"
 _M5_GROUP_COLUMN: dict[str, str] = {"store": "store_id", "category": "cat_id"}
 _M5_STATES = ("CA", "TX", "WI")
 
@@ -418,13 +417,22 @@ def load_m5(
     """
     if level not in _M5_GROUP_COLUMN:
         raise ValueError(f"unknown M5 level: {level!r} (expected 'store' or 'category')")
-    cache_file = cache_dir / f"m5_{level}.csv.gz" if cache_dir is not None else None
-    if cache_file is not None and cache_file.is_file():
+    sales_file = find_m5_sales_file(raw_dir)
+    cache_file = None
+    if cache_dir is not None and sales_file is not None:
+        # The cache name contains the source file: a new download never reuses a stale cache.
+        cache_file = cache_dir / f"m5_{level}_{sales_file.stem}.csv.gz"
+    if (
+        cache_file is not None
+        and sales_file is not None
+        and cache_file.is_file()
+        and cache_file.stat().st_mtime >= sales_file.stat().st_mtime
+    ):
         full = pd.read_csv(
             cache_file, parse_dates=["date"], keep_default_na=False, na_values={"y": [""]}
         )
     else:
-        sales_path = find_m5_sales_file(raw_dir)
+        sales_path = sales_file
         if sales_path is None:
             msg = (
                 f"Données M5 absentes de {raw_dir} : lancez "

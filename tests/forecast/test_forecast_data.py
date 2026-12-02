@@ -1,3 +1,4 @@
+import os
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -8,9 +9,9 @@ import pytest
 from warehouse_optimizer.forecast.data import (
     DATASET_COLUMNS,
     DEFAULT_SYNTHETIC_SERIES,
-    HOLIDAY_YEARS,
     black_friday,
     commercial_events,
+    easter_sunday,
     french_public_holidays,
     future_frame,
     generate_synthetic,
@@ -36,19 +37,26 @@ def _easter(year: int) -> date:
     return date(year, month, day)
 
 
-@pytest.mark.parametrize("year", range(HOLIDAY_YEARS[0], HOLIDAY_YEARS[1] + 1))
+@pytest.mark.parametrize("year", range(2000, 2041))
 def test_french_holidays_match_easter_rule(year: int) -> None:
     holidays = french_public_holidays(year)
     easter = _easter(year)
-    assert len(holidays) == 11
+    # 11 holidays, or 10 when two coincide (e.g. Ascension on 1 May 2008).
+    assert len(holidays) == 11 or (year == 2008 and len(holidays) == 10)
     for offset in (1, 39, 50):  # Easter Monday, Ascension, Whit Monday
         assert easter + timedelta(days=offset) in holidays
     assert {date(year, 1, 1), date(year, 7, 14), date(year, 12, 25)} <= holidays
 
 
-def test_french_holidays_unknown_year() -> None:
-    with pytest.raises(ValueError, match="only known"):
-        french_public_holidays(1999)
+def test_easter_known_dates() -> None:
+    assert easter_sunday(2024) == date(2024, 3, 31)
+    assert easter_sunday(2025) == date(2025, 4, 20)
+    assert easter_sunday(2030) == date(2030, 4, 21)
+
+
+def test_french_holidays_reject_pre_gregorian_years() -> None:
+    with pytest.raises(ValueError, match="grégorien"):
+        french_public_holidays(1500)
 
 
 def test_black_friday_dates() -> None:
@@ -151,7 +159,7 @@ def test_load_dataset_rejects_unknown_source() -> None:
 
 
 def _write_fake_m5(raw: Path, n_days: int = 10, n_calendar_days: int = 12) -> None:
-    raw.mkdir(parents=True)
+    raw.mkdir(parents=True, exist_ok=True)
     cal = pd.DataFrame(
         {
             "date": pd.date_range("2016-01-01", periods=n_calendar_days).strftime("%Y-%m-%d"),
@@ -201,9 +209,22 @@ def test_m5_store_level(tmp_path: Path) -> None:
     assert ca["is_promo"].tolist()[:2] == [1.0, 0.0]  # SNAP of California
     # calendar.csv knows 2 more days than the sales: they form the known future.
     assert len(ds.calendar) == 2 * 12
-    assert (tmp_path / "cache" / "m5_store.csv.gz").is_file()
-    cached = load_m5(tmp_path / "nowhere", level="store", cache_dir=tmp_path / "cache")
+    cache_file = tmp_path / "cache" / "m5_store_sales_train_evaluation.csv.gz"
+    assert cache_file.is_file()
+    cached = load_m5(raw, level="store", cache_dir=tmp_path / "cache")
     pd.testing.assert_frame_equal(cached.history, ds.history)
+
+
+def test_m5_cache_is_rebuilt_after_a_new_download(tmp_path: Path) -> None:
+    raw = tmp_path / "raw"
+    _write_fake_m5(raw, n_days=8)
+    first = load_m5(raw, level="store", cache_dir=tmp_path / "cache")
+    _write_fake_m5(raw, n_days=10)  # new download: more days
+    sales = raw / "sales_train_evaluation.csv"
+    later = (tmp_path / "cache" / "m5_store_sales_train_evaluation.csv.gz").stat().st_mtime + 10
+    os.utime(sales, (later, later))
+    second = load_m5(raw, level="store", cache_dir=tmp_path / "cache")
+    assert second.last_date > first.last_date
 
 
 def test_m5_category_level(tmp_path: Path) -> None:

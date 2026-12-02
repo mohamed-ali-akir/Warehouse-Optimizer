@@ -4,7 +4,7 @@ UV ?= uv
 FRONT_DIR := frontend
 HAS_FRONT := $(wildcard $(FRONT_DIR)/package.json)
 
-.PHONY: help install lint format typecheck test check check-py check-front api front benchmark forecast-eval clean
+.PHONY: help install lint format typecheck test check check-py check-front api front up down benchmark forecast-eval clean
 
 help: ## Affiche cette aide
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -44,6 +44,13 @@ api: ## Lance l'API en local (http://localhost:8000/docs)
 
 front: ## Lance le front en mode dev (http://localhost:5173)
 	cd $(FRONT_DIR) && npm run dev
+
+up: ## Lance toute l'application avec Docker (http://localhost:8080)
+	docker compose up --build -d
+	@echo "Interface : http://localhost:8080 — API : http://localhost:8000/docs"
+
+down: ## Arrête les conteneurs
+	docker compose down
 
 benchmark: ## Benchmark de routage sur 1 000 commandes
 	$(UV) run warehouse-optimizer benchmark --orders 1000

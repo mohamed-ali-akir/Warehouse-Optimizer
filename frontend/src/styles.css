@@ -1,0 +1,125 @@
+:root {
+  color-scheme: light;
+  --surface-0: #f6f7f9;
+  --surface-1: #ffffff;
+  --surface-2: #eef1f5;
+  --border: #dde1e6;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e6e6e6;
+  --rack: #e3e3e3;
+  --rack-edge: #bdbdbd;
+  --series-1: #257de0;
+  --error: #c62828;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-0: #121212;
+    --surface-1: #191919;
+    --surface-2: #262626;
+    --border: #333333;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #2e2e2e;
+    --rack: #2c2c2c;
+    --rack-edge: #444444;
+    --series-1: #338ced;
+    --error: #ef6c6c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-0: #121212;
+  --surface-1: #191919;
+  --surface-2: #262626;
+  --border: #333333;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --grid: #2e2e2e;
+  --rack: #2c2c2c;
+  --rack-edge: #444444;
+  --series-1: #338ced;
+  --error: #ef6c6c;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  background: var(--surface-0);
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 6px;
+}
+.hint {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+.error {
+  color: var(--error);
+  font-weight: 600;
+}
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+input,
+select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+button.primary {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--series-1);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.primary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.segmented button {
+  border: 0;
+  padding: 6px 12px;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.segmented button.active {
+  background: var(--series-1);
+  color: #fff;
+}
+:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
+}

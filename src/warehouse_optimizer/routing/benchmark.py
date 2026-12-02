@@ -8,6 +8,7 @@ Orders are processed in parallel (one process per CPU core).
 
 from __future__ import annotations
 
+import multiprocessing
 import os
 import statistics
 import sys
@@ -175,7 +176,12 @@ def run_benchmark(
     strategies: tuple[Strategy, ...] = ("fcfs", "seed")
     batches = {s: batch_orders(wh, orders, params.batch_size, s) for s in strategies}
 
-    with ProcessPoolExecutor(workers, initializer=_init_worker, initargs=(wh.config,)) as pool:
+    # "spawn" rather than "fork": OR-Tools and LightGBM start threads, and forking a
+    # multi-threaded process can deadlock the children.
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(
+        workers, mp_context=context, initializer=_init_worker, initargs=(wh.config,)
+    ) as pool:
         chunk = max(1, len(tasks) // (workers * 8))
         results = list(pool.map(_route_order_task, tasks, chunksize=chunk))
         batch_distances = {

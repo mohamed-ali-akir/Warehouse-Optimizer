@@ -25,15 +25,17 @@ class StaffingParams(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    lines_per_hour: float = Field(default=120.0, gt=0, description="Lines picked per hour")
+    lines_per_hour: float = Field(
+        default=120.0, ge=1, le=10_000, description="Lines picked per hour"
+    )
     hours_per_shift: float = Field(
-        default=7.0, gt=0, le=24, description="Productive hours per picker shift"
+        default=7.0, ge=0.5, le=24, description="Productive hours per picker shift"
     )
     safety_margin: float = Field(
         default=0.10, ge=0, le=2, description="Extra capacity, e.g. 0.10 for +10 %"
     )
     min_pickers_when_open: int = Field(
-        default=1, ge=0, description="Minimum pickers on an open day (0 or 1 typically)"
+        default=1, ge=0, le=1000, description="Minimum pickers on an open day (0 or 1 typically)"
     )
 
     @property

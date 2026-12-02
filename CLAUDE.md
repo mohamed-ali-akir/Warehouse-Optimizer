@@ -15,6 +15,11 @@ Plan et état d'avancement : `SPEC.md` (jalons, décisions). Suivi de session : 
 - Tout en local avec Docker : `docker compose up --build` → http://localhost:8080
 - Worktree neuf : `uv sync && (cd frontend && npm ci)` avant tout `make check`
 
+## Documentation
+
+- README (recruteur), `docs/DECISIONS.md` (choix et alternatives), `docs/DEPLOIEMENT.md` (Azure), `docs/ENTRETIEN.md`, `APPRENDRE.md`.
+- Après un changement de résultats, mettre à jour les chiffres du README et de `docs/ENTRETIEN.md`.
+
 ## Conventions
 
 - Code, identifiants et docstrings en anglais ; documentation (README, docs/, APPRENDRE.md) et messages CLI en français.

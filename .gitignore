@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Données (téléchargées ou générées) : jamais commitées
+data/raw/
+data/processed/
+*.parquet
+
+# Secrets et configuration locale
+.env
+.env.local
+.env.*.local
+secrets/
+*.pem
+*.key
+kaggle.json
+
+# Terraform
+infra/**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+.terraform.lock.hcl.bak
+
+# Front
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Claude Code (local)
+.claude/settings.local.json
+.claude/progress.md

@@ -78,6 +78,8 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 addopts = "-q --strict-markers"
 markers = ["slow: tests lents (benchmark complet)"]
+# Starlette prefers `httpx2` for its TestClient; the tests deliberately use httpx (stable API).
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated"]
 
 [tool.coverage.run]
 source = ["warehouse_optimizer"]

@@ -51,3 +51,4 @@ frontend/coverage/
 # Claude Code (local)
 .claude/settings.local.json
 .claude/progress.md
+.claude/worktrees/

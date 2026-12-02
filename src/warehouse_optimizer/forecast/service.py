@@ -50,7 +50,7 @@ from typing import Literal
 import pandas as pd
 from pydantic import BaseModel, ConfigDict
 
-from warehouse_optimizer.forecast.config import ForecastConfig
+from warehouse_optimizer.forecast.config import ForecastConfig, default_config
 from warehouse_optimizer.forecast.data import Dataset, future_frame, load_dataset
 from warehouse_optimizer.forecast.models import MODEL_NAMES, Forecaster, make_model
 from warehouse_optimizer.forecast.staffing import StaffingParams, staffing_plan
@@ -115,8 +115,9 @@ class ForecastResult(BaseModel):
     backtest: BacktestMetrics | None
 
 
+@lru_cache(maxsize=1)
 def _config() -> ForecastConfig:
-    return ForecastConfig()
+    return default_config()
 
 
 def _check_source(source: str) -> SourceName:
@@ -177,6 +178,7 @@ def _backtest_by_series(
 
 def clear_cache() -> None:
     """Forget cached datasets, models and backtests (e.g. after a new download)."""
+    _config.cache_clear()
     _dataset.cache_clear()
     _forecast_all.cache_clear()
     _backtest_by_series.cache_clear()
@@ -219,7 +221,7 @@ def run_forecast(
     dataset = _dataset(src)
     if series_id not in dataset.series_ids:
         raise UnknownSeriesError(f"unknown series: {series_id!r} for source {src!r}")
-    params = staffing_params or StaffingParams()
+    params = staffing_params or _config().staffing
 
     hist = dataset.history[dataset.history["series_id"] == series_id].tail(history_days)
     history = [

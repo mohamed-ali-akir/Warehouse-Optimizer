@@ -98,3 +98,9 @@ def test_forecast_eval_invalid_config(tmp_path: Path) -> None:
     result = runner.invoke(app, _args(tmp_path, bad))
     assert result.exit_code == 2
     assert "Configuration invalide" in result.output
+
+
+def test_forecast_eval_missing_explicit_config(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["forecast-eval", "--config", str(tmp_path / "absent.yaml")])
+    assert result.exit_code == 2
+    assert "introuvable" in result.output

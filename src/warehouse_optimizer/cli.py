@@ -11,7 +11,7 @@ from typing import Annotated
 import typer
 
 from warehouse_optimizer import __version__
-from warehouse_optimizer.forecast.cli import forecast_eval
+from warehouse_optimizer.cli_forecast import forecast_eval
 from warehouse_optimizer.paths import (
     DEFAULT_WAREHOUSE_CONFIG,
     DOCS_IMG_DIR,

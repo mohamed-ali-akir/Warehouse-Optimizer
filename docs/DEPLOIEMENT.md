@@ -84,19 +84,22 @@ valeurs de `terraform output github_variables`, ou en ligne de commande :
 terraform output -json github_variables | python3 -c "
 import json, subprocess, sys
 for k, v in json.load(sys.stdin).items():
-    subprocess.run(['gh', 'variable', 'set', k, '--body', v], check=True)"
+    if v:  # AZURE_CLIENT_ID est vide si create_github_oidc = false : le déploiement reste sauté
+        subprocess.run(['gh', 'variable', 'set', k, '--body', v], check=True)"
 ```
 
-Ces identifiants (client, tenant, abonnement) **ne sont pas des secrets** : sans la fédération OIDC
-limitée à la branche `main` de votre dépôt, ils ne donnent aucun accès.
+Ces identifiants (client, tenant, abonnement) **ne sont pas des secrets** : sans la fédération OIDC,
+limitée à la branche `main` et à l'environnement GitHub `production` de votre dépôt, ils ne donnent
+aucun accès.
 
 **Option A, sans Docker en local (recommandée)** : lancez le workflow « Deploy » (onglet Actions ›
 Deploy › Run workflow, ou mergez une PR dans `main`). Il exécute la CI, puis construit et pousse les
 deux images avec le tag du commit. Comme les applications n'existent pas encore, il s'arrête là avec
-une notice. Récupérez le tag :
+une notice qui affiche le tag. Récupérez-le (il s'agit du SHA complet du commit construit) :
 
 ```bash
-TAG=$(git rev-parse origin/main)
+git fetch origin main
+TAG=$(git rev-parse origin/main)   # ou copiez le tag affiché dans la notice du workflow
 ```
 
 **Option B, depuis votre poste** :
@@ -105,8 +108,9 @@ TAG=$(git rev-parse origin/main)
 ACR=$(terraform output -raw acr_name)
 TAG=$(git rev-parse --short HEAD)
 az acr login --name "$ACR"
-docker build -f ../../docker/api.Dockerfile -t "$ACR.azurecr.io/warehouse-optimizer-api:$TAG" ../..
-docker build -t "$ACR.azurecr.io/warehouse-optimizer-web:$TAG" ../../frontend
+# --platform : Container Apps exécute des images amd64 (indispensable sur Mac Apple Silicon)
+docker build --platform linux/amd64 -f ../../docker/api.Dockerfile -t "$ACR.azurecr.io/warehouse-optimizer-api:$TAG" ../..
+docker build --platform linux/amd64 -t "$ACR.azurecr.io/warehouse-optimizer-web:$TAG" ../../frontend
 docker push "$ACR.azurecr.io/warehouse-optimizer-api:$TAG"
 docker push "$ACR.azurecr.io/warehouse-optimizer-web:$TAG"
 ```
@@ -132,6 +136,19 @@ c'est le pipeline qui déploie les nouvelles versions.
 Chaque merge sur `main` déclenche `deploy.yml` : CI complète (lint, types, tests, Terraform, build
 Docker), push des images taguées avec le SHA du commit, `az containerapp update`, puis test de fumée sur
 `/api/health`.
+
+### Sans OIDC (`create_github_oidc = false`)
+
+Le pipeline continue de vérifier le code (CI), mais le déploiement est sauté. Pour publier une nouvelle
+version depuis votre poste : reconstruisez et poussez les images (option B, avec un nouveau `TAG`), puis
+mettez à jour les applications. Un `terraform apply` ne suffit pas, car Terraform ignore les changements
+d'image.
+
+```bash
+RG=$(terraform output -raw resource_group); LOGIN=$(terraform output -raw acr_login_server)
+az containerapp update -n "$(terraform output -raw api_app_name)" -g "$RG" --image "$LOGIN/warehouse-optimizer-api:$TAG"
+az containerapp update -n "$(terraform output -raw web_app_name)" -g "$RG" --image "$LOGIN/warehouse-optimizer-web:$TAG"
+```
 
 ## Consulter les logs
 

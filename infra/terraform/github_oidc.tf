@@ -30,7 +30,20 @@ resource "azuread_application_federated_identity_credential" "github_main" {
   }
 }
 
-# Droits minimaux : pousser des images dans l'ACR et mettre à jour les applications du groupe.
+# Le job de déploiement utilise l'environnement GitHub "production" : le jeton OIDC porte alors
+# le sujet repo:<dépôt>:environment:<nom>, qu'il faut aussi autoriser.
+resource "azuread_application_federated_identity_credential" "github_environment" {
+  count          = var.create_github_oidc ? 1 : 0
+  application_id = azuread_application.github[0].id
+  display_name   = "github-env-${var.github_environment}"
+  description    = "Déploiement depuis l'environnement GitHub ${var.github_environment} de ${var.github_repository}"
+  audiences      = ["api://AzureADTokenExchange"]
+  issuer         = "https://token.actions.githubusercontent.com"
+  subject        = "repo:${var.github_repository}:environment:${var.github_environment}"
+}
+
+# Droits du pipeline, limités au groupe de ressources du projet : pousser des images (AcrPush) et
+# mettre à jour les Container Apps (rôle configurable, Contributor par défaut ; voir docs/DECISIONS.md).
 resource "azurerm_role_assignment" "github_acr_push" {
   count                = var.create_github_oidc ? 1 : 0
   scope                = azurerm_container_registry.this.id
@@ -38,9 +51,9 @@ resource "azurerm_role_assignment" "github_acr_push" {
   principal_id         = azuread_service_principal.github[0].object_id
 }
 
-resource "azurerm_role_assignment" "github_rg_contributor" {
+resource "azurerm_role_assignment" "github_rg_deploy" {
   count                = var.create_github_oidc ? 1 : 0
   scope                = azurerm_resource_group.this.id
-  role_definition_name = "Contributor"
+  role_definition_name = var.github_deploy_role
   principal_id         = azuread_service_principal.github[0].object_id
 }

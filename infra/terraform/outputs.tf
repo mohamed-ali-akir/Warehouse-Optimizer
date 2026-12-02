@@ -36,7 +36,7 @@ output "api_url" {
 output "github_variables" {
   description = "Variables à créer dans GitHub (Settings > Secrets and variables > Actions > Variables)."
   value = {
-    AZURE_CLIENT_ID       = var.create_github_oidc ? azuread_application.github[0].client_id : "(à créer manuellement)"
+    AZURE_CLIENT_ID       = var.create_github_oidc ? azuread_application.github[0].client_id : ""
     AZURE_TENANT_ID       = data.azurerm_client_config.current.tenant_id
     AZURE_SUBSCRIPTION_ID = data.azurerm_client_config.current.subscription_id
     AZURE_RESOURCE_GROUP  = azurerm_resource_group.this.name

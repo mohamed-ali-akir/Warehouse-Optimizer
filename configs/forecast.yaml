@@ -1,0 +1,39 @@
+# Paramètres de la prévision de la demande (J4).
+# Toutes les clés sont facultatives : une valeur absente reprend la valeur par défaut du code
+# (src/warehouse_optimizer/forecast/config.py). Une clé inconnue est refusée.
+
+# Source des données : synthetic (par défaut, aucun téléchargement) ou m5 (Kaggle, facultatif).
+source: synthetic
+
+synthetic:
+  seed: 42            # même graine → mêmes données
+  start: 2023-01-01   # premier jour simulé
+  days: 1096          # environ 3 ans (jusqu'au 2025-12-31)
+
+m5:
+  raw_dir: data/raw/m5        # rempli par scripts/download_m5.py (ignoré par git)
+  cache_dir: data/processed   # agrégat mis en cache (CSV gzip, ignoré par git)
+  level: store                # store (10 séries, une par magasin) ou category (3 séries)
+
+backtest:
+  horizon_days: 14    # nombre de jours prévus après chaque coupure
+  folds: 12           # nombre de coupures successives (12 × 14 jours ≈ 6 mois testés)
+  step_days: null     # écart entre deux coupures (null = horizon)
+  min_train_days: 365 # au moins un an d'historique avant la première coupure
+
+models:
+  seasonal_mean_weeks: 4   # moyenne du même jour sur les 4 dernières semaines
+  lightgbm:
+    n_estimators: 400
+    learning_rate: 0.05
+    num_leaves: 31
+    min_child_samples: 20
+    feature_fraction: 0.9
+    seed: 42
+    num_threads: 1      # un seul thread : résultats identiques d'une exécution à l'autre
+
+staffing:
+  lines_per_hour: 120       # productivité d'un préparateur (lignes par heure)
+  hours_per_shift: 7        # heures productives par poste (poste de 8 h, pauses déduites)
+  safety_margin: 0.10       # +10 % de capacité pour absorber l'erreur de prévision
+  min_pickers_when_open: 1  # au moins 1 préparateur un jour ouvert

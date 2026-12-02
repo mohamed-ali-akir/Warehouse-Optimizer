@@ -78,30 +78,28 @@ def _draw_layout(ax: Axes, wh: Warehouse) -> None:
     )
 
 
-def plot_plan(
-    warehouse: Warehouse,
-    out_path: str | Path,
-    picks: Sequence[Location] = (),
-    routes: Sequence[RouteDrawing] = (),
-    title: str | None = None,
-) -> Path:
-    """Draw the warehouse plan, optional picks and routes; return the written path."""
-    out_path = Path(out_path)
-    if out_path.suffix.lower() not in {".png", ".svg"}:
+def _check_out(out_path: str | Path) -> Path:
+    out = Path(out_path)
+    if out.suffix.lower() not in {".png", ".svg"}:
         raise ValueError("format non supporté : utilisez .png ou .svg")
-    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    return out
 
-    aspect = warehouse.depth / warehouse.width
-    fig, ax = plt.subplots(figsize=(10, max(4.0, 10 * aspect + 1.2)))
+
+def _draw_panel(
+    ax: Axes,
+    warehouse: Warehouse,
+    picks: Sequence[Location],
+    routes: Sequence[RouteDrawing],
+    title: str,
+) -> None:
     _draw_layout(ax, warehouse)
-
     # Small offsets so that overlapping routes stay distinguishable.
     offsets = [((i - (len(routes) - 1) / 2) * 0.35) for i in range(len(routes))]
     for route, offset in zip(routes, offsets, strict=True):
         xs = [p.x + offset for p in route.path]
         ys = [p.y + offset for p in route.path]
         ax.plot(xs, ys, color=route.color, linewidth=2, label=route.label, zorder=3)
-
     if picks:
         # Draw each pick next to the rack face it belongs to (left or right of the aisle).
         face = max(0.0, warehouse.aisle_width / 2 - 0.45)
@@ -115,7 +113,6 @@ def plot_plan(
             zorder=6,
             label=f"Emplacements à prélever ({len(picks)})",
         )
-
     ax.set_xlim(-1, warehouse.width + 1)
     ax.set_ylim(-2, warehouse.depth + 1)
     ax.set_aspect("equal")
@@ -124,7 +121,7 @@ def plot_plan(
     ax.tick_params(colors=TEXT_SECONDARY, labelsize=7)
     for spine in ax.spines.values():
         spine.set_visible(False)
-    ax.set_title(title or warehouse.config.name, color=TEXT_PRIMARY, fontsize=11, loc="left")
+    ax.set_title(title, color=TEXT_PRIMARY, fontsize=11, loc="left")
     if routes or picks:
         ax.legend(
             loc="upper center",
@@ -133,7 +130,45 @@ def plot_plan(
             frameon=False,
             fontsize=8,
         )
+
+
+def plot_plan(
+    warehouse: Warehouse,
+    out_path: str | Path,
+    picks: Sequence[Location] = (),
+    routes: Sequence[RouteDrawing] = (),
+    title: str | None = None,
+) -> Path:
+    """Draw the warehouse plan, optional picks and routes; return the written path."""
+    out = _check_out(out_path)
+    aspect = warehouse.depth / warehouse.width
+    fig, ax = plt.subplots(figsize=(10, max(4.0, 10 * aspect + 1.2)))
+    _draw_panel(ax, warehouse, picks, routes, title or warehouse.config.name)
     fig.tight_layout()
-    fig.savefig(out_path, dpi=150, bbox_inches="tight")
+    fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
-    return out_path
+    return out
+
+
+def plot_comparison(
+    warehouse: Warehouse,
+    out_path: str | Path,
+    picks: Sequence[Location],
+    routes: Sequence[RouteDrawing],
+    title: str,
+) -> Path:
+    """One panel per route, side by side, same picks: easiest way to compare tours."""
+    if not routes:
+        raise ValueError("au moins un trajet est nécessaire")
+    out = _check_out(out_path)
+    aspect = warehouse.depth / warehouse.width
+    fig, axes = plt.subplots(
+        1, len(routes), figsize=(7 * len(routes), max(4.0, 7 * aspect + 1.5)), squeeze=False
+    )
+    for ax, route in zip(axes[0], routes, strict=True):
+        _draw_panel(ax, warehouse, picks, [route], route.label)
+    fig.suptitle(title, color=TEXT_PRIMARY, fontsize=13, x=0.01, ha="left")
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return out

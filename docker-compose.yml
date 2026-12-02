@@ -1,0 +1,29 @@
+# Tout lancer en local : `docker compose up --build`, puis http://localhost:8080
+# (API directe : http://localhost:8000/docs).
+name: warehouse-optimizer
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    image: warehouse-optimizer-api:local
+    environment:
+      WO_LOG_LEVEL: ${WO_LOG_LEVEL:-INFO}
+      WO_LOG_FORMAT: ${WO_LOG_FORMAT:-json}
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+    image: warehouse-optimizer-web:local
+    environment:
+      API_UPSTREAM: http://api:8000
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped

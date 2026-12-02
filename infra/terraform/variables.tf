@@ -46,7 +46,7 @@ variable "log_daily_quota_gb" {
 }
 
 variable "create_github_oidc" {
-  description = "Crée l'application Entra ID et la fédération OIDC pour que GitHub Actions déploie sans secret. Mettre false si le tenant interdit la création d'applications (cas de certains comptes étudiants) et suivre la procédure manuelle de docs/DEPLOIEMENT.md."
+  description = "Crée l'application Entra ID et la fédération OIDC pour que GitHub Actions déploie sans secret. Mettre false si le tenant interdit la création d'applications (cas de certains comptes étudiants) et suivre la section « Sans OIDC » de docs/DEPLOIEMENT.md."
   type        = bool
   default     = true
 }
@@ -66,6 +66,18 @@ variable "github_branch" {
   description = "Branche dont les workflows peuvent déployer."
   type        = string
   default     = "main"
+}
+
+variable "github_environment" {
+  description = "Environnement GitHub du job de déploiement (doit correspondre à `environment:` dans .github/workflows/deploy.yml)."
+  type        = string
+  default     = "production"
+}
+
+variable "github_deploy_role" {
+  description = "Rôle du pipeline sur le groupe de ressources (et seulement lui) pour mettre à jour les Container Apps. Contributor par défaut ; un rôle personnalisé limité à Microsoft.App/containerApps/* est possible."
+  type        = string
+  default     = "Contributor"
 }
 
 variable "tags" {

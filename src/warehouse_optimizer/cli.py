@@ -11,6 +11,7 @@ from typing import Annotated
 import typer
 
 from warehouse_optimizer import __version__
+from warehouse_optimizer.cli_forecast import forecast_eval
 from warehouse_optimizer.paths import (
     DEFAULT_WAREHOUSE_CONFIG,
     DOCS_IMG_DIR,
@@ -221,3 +222,7 @@ def benchmark(
         f"(similarité d'allées), {b['fcfs']['gain_vs_single_pct']} % (FCFS)"
     )
     typer.echo(f"Écrit : {out_dir / 'benchmark.json'}, {', '.join(str(c) for c in charts)}")
+
+
+# --- J4 : prévision de la demande ---
+app.command("forecast-eval")(forecast_eval)

@@ -8,7 +8,9 @@ Plan et état d'avancement : `SPEC.md` (jalons, décisions). Suivi de session : 
 - Vérification unique (lint, format, mypy strict, pytest + couverture, front) : `make check`
 - Tests ciblés : `uv run pytest tests/routing -q`
 - Formater : `make format`
-- CLI : `uv run warehouse-optimizer --help` (simulate, plot, benchmark, forecast-eval, …)
+- CLI : `uv run warehouse-optimizer --help` (simulate, plot, route, benchmark, forecast-eval)
+- Jeu M5 (facultatif, clé Kaggle requise) : `uv run --extra m5 python scripts/download_m5.py`
+- Réexécuter le notebook : `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_analyse_exploratoire.ipynb`
 - API : `make api` → http://localhost:8000/docs ; front : `make front` → http://localhost:5173
 - Tout en local avec Docker : `docker compose up --build` → http://localhost:8080
 - Worktree neuf : `uv sync && (cd frontend && npm ci)` avant tout `make check`
@@ -17,7 +19,7 @@ Plan et état d'avancement : `SPEC.md` (jalons, décisions). Suivi de session : 
 
 - Code, identifiants et docstrings en anglais ; documentation (README, docs/, APPRENDRE.md) et messages CLI en français.
 - Code Python typé (`mypy --strict`), pas de `Any` implicite, pas de `# type: ignore` sans raison écrite à côté.
-- Le cœur métier (`warehouse/`, `routing/`, `forecast/`) ne dépend ni de l'API ni de la CLI, qui ne font qu'orchestrer. Les écritures de fichiers y sont limitées aux modules de rendu (`visualize.py`, `report.py`).
+- Le cœur métier (`warehouse/`, `routing/`, `forecast/`) ne dépend ni de l'API ni de la CLI, qui ne font qu'orchestrer. Les écritures de fichiers y sont limitées aux modules de rendu (`visualize.py`, `report.py`) et au cache M5 (`forecast/data.py`).
 - Toute aléatoire passe par un `numpy.random.Generator` créé à partir d'une graine explicite.
 - Unités : mètres et secondes. Suffixes `_m`, `_s`, `_ms` obligatoires dans la config YAML, les schémas d'API et les JSON de résultats (en interne, la géométrie de `Warehouse` est en mètres).
 - Commits petits, préfixés par le jalon : `J3: ajoute l'heuristique S-shape`.

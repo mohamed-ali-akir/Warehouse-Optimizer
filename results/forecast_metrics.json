@@ -1,0 +1,426 @@
+{
+  "generated_at": "2026-12-02T14:40:07+00:00",
+  "source": "synthetic",
+  "params": {
+    "horizon_days": 14,
+    "folds": 12,
+    "step_days": 14,
+    "min_train_days": 365,
+    "seasonal_mean_weeks": 4,
+    "lightgbm": {
+      "n_estimators": 400,
+      "learning_rate": 0.05,
+      "num_leaves": 31,
+      "min_child_samples": 20,
+      "feature_fraction": 0.9,
+      "seed": 42,
+      "num_threads": 1
+    },
+    "synthetic": {
+      "seed": 42,
+      "start": "2023-01-01",
+      "days": 1096
+    },
+    "m5_level": null
+  },
+  "data": {
+    "series": [
+      "electronics",
+      "fashion",
+      "home",
+      "toys"
+    ],
+    "start": "2023-01-01",
+    "end": "2025-12-31",
+    "n_days": 1096,
+    "n_rows": 4384
+  },
+  "cutoffs": [
+    "2025-07-17",
+    "2025-07-31",
+    "2025-08-14",
+    "2025-08-28",
+    "2025-09-11",
+    "2025-09-25",
+    "2025-10-09",
+    "2025-10-23",
+    "2025-11-06",
+    "2025-11-20",
+    "2025-12-04",
+    "2025-12-18"
+  ],
+  "metric_definitions": {
+    "mae": "Erreur absolue moyenne, en lignes par jour.",
+    "rmse": "Racine de l'erreur quadratique moyenne (pénalise les gros écarts).",
+    "mape": "Erreur absolue moyenne en pourcentage du réel, jours à 0 ignorés (fermetures).",
+    "wape": "Somme des erreurs absolues / somme des volumes réels, en pourcentage."
+  },
+  "models": {
+    "naive_last_week": {
+      "overall": {
+        "mae": 341.7783,
+        "rmse": 797.1197,
+        "mape": 17.025,
+        "wape": 17.6046
+      },
+      "per_series": {
+        "electronics": {
+          "mae": 461.6726,
+          "rmse": 1106.3585,
+          "mape": 15.3765,
+          "wape": 17.2219
+        },
+        "fashion": {
+          "mae": 465.3988,
+          "rmse": 967.507,
+          "mape": 16.3055,
+          "wape": 17.1656
+        },
+        "home": {
+          "mae": 271.4821,
+          "rmse": 537.3136,
+          "mape": 16.8273,
+          "wape": 17.6503
+        },
+        "toys": {
+          "mae": 168.5595,
+          "rmse": 304.6217,
+          "mape": 19.5907,
+          "wape": 20.1733
+        }
+      },
+      "per_fold": [
+        {
+          "cutoff": "2025-07-17",
+          "mae": 697.5357,
+          "rmse": 1402.063,
+          "mape": 29.6529,
+          "wape": 36.7131
+        },
+        {
+          "cutoff": "2025-07-31",
+          "mae": 214.4107,
+          "rmse": 447.003,
+          "mape": 10.8757,
+          "wape": 11.5055
+        },
+        {
+          "cutoff": "2025-08-14",
+          "mae": 155.3036,
+          "rmse": 227.2035,
+          "mape": 10.9637,
+          "wape": 9.3617
+        },
+        {
+          "cutoff": "2025-08-28",
+          "mae": 153.8393,
+          "rmse": 228.8982,
+          "mape": 9.9151,
+          "wape": 8.6624
+        },
+        {
+          "cutoff": "2025-09-11",
+          "mae": 166.6071,
+          "rmse": 230.0653,
+          "mape": 9.8978,
+          "wape": 8.83
+        },
+        {
+          "cutoff": "2025-09-25",
+          "mae": 141.8571,
+          "rmse": 197.7488,
+          "mape": 8.5564,
+          "wape": 7.4015
+        },
+        {
+          "cutoff": "2025-10-09",
+          "mae": 135.1429,
+          "rmse": 185.235,
+          "mape": 7.7475,
+          "wape": 6.9728
+        },
+        {
+          "cutoff": "2025-10-23",
+          "mae": 139.5357,
+          "rmse": 220.7169,
+          "mape": 8.1378,
+          "wape": 7.3398
+        },
+        {
+          "cutoff": "2025-11-06",
+          "mae": 343.8036,
+          "rmse": 655.4454,
+          "mape": 24.7574,
+          "wape": 18.1677
+        },
+        {
+          "cutoff": "2025-11-20",
+          "mae": 700.8393,
+          "rmse": 1309.9949,
+          "mape": 20.0576,
+          "wape": 26.1074
+        },
+        {
+          "cutoff": "2025-12-04",
+          "mae": 966.0179,
+          "rmse": 1672.6388,
+          "mape": 42.8428,
+          "wape": 45.6673
+        },
+        {
+          "cutoff": "2025-12-18",
+          "mae": 286.4464,
+          "rmse": 486.5296,
+          "mape": 20.5912,
+          "wape": 16.2414
+        }
+      ]
+    },
+    "seasonal_mean": {
+      "overall": {
+        "mae": 299.5275,
+        "rmse": 566.5522,
+        "mape": 15.1786,
+        "wape": 15.4284
+      },
+      "per_series": {
+        "electronics": {
+          "mae": 387.7872,
+          "rmse": 783.0946,
+          "mape": 12.8748,
+          "wape": 14.4657
+        },
+        "fashion": {
+          "mae": 418.6176,
+          "rmse": 692.6015,
+          "mape": 14.9257,
+          "wape": 15.4401
+        },
+        "home": {
+          "mae": 226.6235,
+          "rmse": 353.236,
+          "mape": 14.0243,
+          "wape": 14.7339
+        },
+        "toys": {
+          "mae": 165.0818,
+          "rmse": 257.3245,
+          "mape": 18.8896,
+          "wape": 19.757
+        }
+      },
+      "per_fold": [
+        {
+          "cutoff": "2025-07-17",
+          "mae": 317.4107,
+          "rmse": 501.4838,
+          "mape": 16.3956,
+          "wape": 16.7061
+        },
+        {
+          "cutoff": "2025-07-31",
+          "mae": 332.25,
+          "rmse": 578.3784,
+          "mape": 16.1122,
+          "wape": 17.8288
+        },
+        {
+          "cutoff": "2025-08-14",
+          "mae": 193.9062,
+          "rmse": 308.683,
+          "mape": 11.7905,
+          "wape": 11.6886
+        },
+        {
+          "cutoff": "2025-08-28",
+          "mae": 226.4643,
+          "rmse": 320.6575,
+          "mape": 14.2209,
+          "wape": 12.7518
+        },
+        {
+          "cutoff": "2025-09-11",
+          "mae": 240.3482,
+          "rmse": 344.771,
+          "mape": 14.3493,
+          "wape": 12.7383
+        },
+        {
+          "cutoff": "2025-09-25",
+          "mae": 163.9196,
+          "rmse": 221.5049,
+          "mape": 9.5606,
+          "wape": 8.5526
+        },
+        {
+          "cutoff": "2025-10-09",
+          "mae": 105.9018,
+          "rmse": 146.6536,
+          "mape": 6.7877,
+          "wape": 5.4641
+        },
+        {
+          "cutoff": "2025-10-23",
+          "mae": 155.0938,
+          "rmse": 229.9203,
+          "mape": 9.0847,
+          "wape": 8.1582
+        },
+        {
+          "cutoff": "2025-11-06",
+          "mae": 184.4196,
+          "rmse": 276.2659,
+          "mape": 11.8997,
+          "wape": 9.7453
+        },
+        {
+          "cutoff": "2025-11-20",
+          "mae": 817.6786,
+          "rmse": 1386.1199,
+          "mape": 25.2069,
+          "wape": 30.4599
+        },
+        {
+          "cutoff": "2025-12-04",
+          "mae": 383.7411,
+          "rmse": 533.0761,
+          "mape": 17.6778,
+          "wape": 18.1409
+        },
+        {
+          "cutoff": "2025-12-18",
+          "mae": 473.1964,
+          "rmse": 737.2509,
+          "mape": 29.159,
+          "wape": 26.8301
+        }
+      ]
+    },
+    "lightgbm": {
+      "overall": {
+        "mae": 171.6741,
+        "rmse": 345.8765,
+        "mape": 8.5882,
+        "wape": 8.8428
+      },
+      "per_series": {
+        "electronics": {
+          "mae": 250.7647,
+          "rmse": 512.6098,
+          "mape": 8.5408,
+          "wape": 9.3543
+        },
+        "fashion": {
+          "mae": 223.0221,
+          "rmse": 384.4876,
+          "mape": 8.046,
+          "wape": 8.2259
+        },
+        "home": {
+          "mae": 128.3537,
+          "rmse": 214.226,
+          "mape": 7.9956,
+          "wape": 8.3449
+        },
+        "toys": {
+          "mae": 84.5561,
+          "rmse": 148.4247,
+          "mape": 9.7704,
+          "wape": 10.1197
+        }
+      },
+      "per_fold": [
+        {
+          "cutoff": "2025-07-17",
+          "mae": 195.3223,
+          "rmse": 338.4685,
+          "mape": 10.1731,
+          "wape": 10.2803
+        },
+        {
+          "cutoff": "2025-07-31",
+          "mae": 163.6365,
+          "rmse": 273.1619,
+          "mape": 7.8947,
+          "wape": 8.7809
+        },
+        {
+          "cutoff": "2025-08-14",
+          "mae": 143.6893,
+          "rmse": 229.3581,
+          "mape": 8.6722,
+          "wape": 8.6616
+        },
+        {
+          "cutoff": "2025-08-28",
+          "mae": 110.7716,
+          "rmse": 156.2386,
+          "mape": 6.4078,
+          "wape": 6.2373
+        },
+        {
+          "cutoff": "2025-09-11",
+          "mae": 119.9507,
+          "rmse": 163.7353,
+          "mape": 7.0146,
+          "wape": 6.3573
+        },
+        {
+          "cutoff": "2025-09-25",
+          "mae": 126.0734,
+          "rmse": 178.8518,
+          "mape": 6.8042,
+          "wape": 6.5779
+        },
+        {
+          "cutoff": "2025-10-09",
+          "mae": 86.1671,
+          "rmse": 132.0089,
+          "mape": 4.741,
+          "wape": 4.4459
+        },
+        {
+          "cutoff": "2025-10-23",
+          "mae": 119.967,
+          "rmse": 184.7066,
+          "mape": 6.5675,
+          "wape": 6.3104
+        },
+        {
+          "cutoff": "2025-11-06",
+          "mae": 138.6034,
+          "rmse": 212.349,
+          "mape": 7.2429,
+          "wape": 7.3242
+        },
+        {
+          "cutoff": "2025-11-20",
+          "mae": 492.2844,
+          "rmse": 916.6706,
+          "mape": 15.4593,
+          "wape": 18.3384
+        },
+        {
+          "cutoff": "2025-12-04",
+          "mae": 122.8807,
+          "rmse": 165.0134,
+          "mape": 6.1159,
+          "wape": 5.809
+        },
+        {
+          "cutoff": "2025-12-18",
+          "mae": 240.7432,
+          "rmse": 382.6566,
+          "mape": 16.3375,
+          "wape": 13.6501
+        }
+      ]
+    }
+  },
+  "best_model": "lightgbm",
+  "mae_gain_vs_naive_pct": {
+    "naive_last_week": 0.0,
+    "seasonal_mean": 12.36,
+    "lightgbm": 49.77
+  }
+}

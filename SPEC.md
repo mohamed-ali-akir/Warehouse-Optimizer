@@ -80,7 +80,7 @@ Exclu :
 - Effort conseillé : medium
 - Branche : `phase-1-simulation`
 
-### J2 — Simulation de l'entrepôt
+### J2 — Simulation de l'entrepôt  ✅
 - Livrable : `warehouse/layout.py` (modèle + chargement YAML validé), `configs/warehouse.yaml`,
   `warehouse/orders.py` (générateur Pareto, reproductible), `warehouse/visualize.py`
   (plan + trajet PNG/SVG), commandes CLI `simulate` et `plot`.
@@ -91,7 +91,7 @@ Exclu :
 - Effort conseillé : medium
 - Branche : `phase-1-simulation`
 
-### J3 — Optimisation des trajets + benchmark
+### J3 — Optimisation des trajets + benchmark  ✅
 - Livrable : `routing/distance.py` (plus court chemin dans les allées), `routing/naive.py`,
   `routing/sshape.py`, `routing/ortools_tsp.py`, `routing/exact.py` (Held-Karp pour valider),
   `routing/batching.py`, `routing/benchmark.py`, graphiques.
@@ -192,3 +192,10 @@ Exclu :
 - Coût Azure : l'ACR Basic coûte environ 5 $/mois (couvert par le crédit Azure for Students) ; tout le
   reste peut rester dans les franchises gratuites. C'est documenté honnêtement, plutôt que d'annoncer
   « gratuit ».
+
+## Résultats mesurés
+
+- J3 (1 000 commandes, graine 42, OR-Tools 100 ms) : distance moyenne naïf 521 m, S-shape 293 m,
+  OR-Tools 252 m → **−51,6 % vs naïf, −13,9 % vs S-shape** ; OR-Tools optimal sur 100 % des
+  564 commandes ≤ 10 lignes (Held-Karp) ; S-shape à +16,8 % de l'optimum ; batching par 4
+  (similarité d'allées) −63,7 % de distance par commande.

@@ -1,0 +1,140 @@
+{
+  "orders": 1000,
+  "lines_per_order": {
+    "mean": 12.01,
+    "median": 9.0,
+    "min": 3,
+    "max": 40
+  },
+  "methods": {
+    "naive": {
+      "label": "Naïf (ordre de la commande)",
+      "mean_distance_m": 521.04,
+      "median_distance_m": 416.05,
+      "p95_distance_m": 1309.65,
+      "total_distance_m": 521041.9,
+      "mean_time_ms": 0.041,
+      "p95_time_ms": 0.084
+    },
+    "sshape": {
+      "label": "S-shape (heuristique)",
+      "mean_distance_m": 292.77,
+      "median_distance_m": 299.6,
+      "p95_distance_m": 433.6,
+      "total_distance_m": 292772.9,
+      "mean_time_ms": 0.065,
+      "p95_time_ms": 0.104
+    },
+    "ortools": {
+      "label": "OR-Tools (TSP)",
+      "mean_distance_m": 252.23,
+      "median_distance_m": 241.1,
+      "p95_distance_m": 393.6,
+      "total_distance_m": 252234.3,
+      "mean_time_ms": 101.87,
+      "p95_time_ms": 103.823
+    }
+  },
+  "gains_pct": {
+    "ortools_vs_naive": 51.59,
+    "ortools_vs_sshape": 13.85,
+    "sshape_vs_naive": 43.81
+  },
+  "by_size": [
+    {
+      "bin": "1-5",
+      "orders": 249,
+      "mean_distance_m": {
+        "naive": 200.0,
+        "sshape": 184.47,
+        "ortools": 163.77
+      }
+    },
+    {
+      "bin": "6-10",
+      "orders": 315,
+      "mean_distance_m": {
+        "naive": 351.65,
+        "sshape": 267.21,
+        "ortools": 222.12
+      }
+    },
+    {
+      "bin": "11-15",
+      "orders": 172,
+      "mean_distance_m": {
+        "naive": 554.45,
+        "sshape": 338.6,
+        "ortools": 283.56
+      }
+    },
+    {
+      "bin": "16-20",
+      "orders": 105,
+      "mean_distance_m": {
+        "naive": 752.74,
+        "sshape": 372.49,
+        "ortools": 319.81
+      }
+    },
+    {
+      "bin": "21-30",
+      "orders": 109,
+      "mean_distance_m": {
+        "naive": 1007.0,
+        "sshape": 404.53,
+        "ortools": 358.42
+      }
+    },
+    {
+      "bin": "31+",
+      "orders": 50,
+      "mean_distance_m": {
+        "naive": 1526.07,
+        "sshape": 424.5,
+        "ortools": 401.37
+      }
+    }
+  ],
+  "optimality_gap": {
+    "orders_checked": 564,
+    "ortools_mean_gap_pct": 0.0,
+    "ortools_max_gap_pct": 0.0,
+    "ortools_optimal_share_pct": 100.0,
+    "sshape_mean_gap_pct": 16.84,
+    "sshape_max_gap_pct": 52.391,
+    "sshape_optimal_share_pct": 12.9
+  },
+  "batching": {
+    "batch_size": 4,
+    "routing": "ortools",
+    "single_order_distance_per_order_m": 252.23,
+    "fcfs": {
+      "batches": 250,
+      "distance_per_order_m": 99.62,
+      "gain_vs_single_pct": 60.51
+    },
+    "seed": {
+      "batches": 250,
+      "distance_per_order_m": 91.65,
+      "gain_vs_single_pct": 63.67
+    }
+  },
+  "params": {
+    "orders": 1000,
+    "seed": 42,
+    "time_limit_ms": 100,
+    "exact_max_lines": 10,
+    "batch_size": 4,
+    "workers": 4
+  },
+  "warehouse": {
+    "name": "Entrepôt simulé — zone de picking A",
+    "aisles": 10,
+    "locations": 1600,
+    "skus": 1200,
+    "storage_policy": "random"
+  },
+  "generated_at": "2026-12-02T14:30:36+00:00",
+  "version": "0.1.0"
+}

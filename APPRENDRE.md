@@ -63,3 +63,37 @@ Validation : `uv run pytest exercises/test_ex2_abc.py -q`.
 2. *Comment rendre une simulation aléatoire reproductible ?* → En fixant la graine du générateur et
    en ne passant que par lui. Ici, les mêmes paramètres redonnent exactement les mêmes commandes,
    et c'est testé (`test_same_seed_same_orders`).
+
+---
+
+## J3 — Optimisation des trajets
+
+### Choix techniques
+
+| Choix | Alternatives écartées | Pourquoi |
+|---|---|---|
+| **Distance en formule fermée** : \|Δx\| + min(détour par l'avant, détour par l'arrière) | Graphe + Dijkstra (networkx) | Dans un entrepôt à un bloc, c'est exactement le plus court chemin, et c'est vectorisable avec numpy (matrice 41×41 en quelques µs). Les tests vérifient la symétrie, l'inégalité triangulaire et l'absence de traversée des racks. |
+| **OR-Tools** (path cheapest arc + guided local search, 100 ms) | Programmation linéaire en nombres entiers, algorithme génétique maison | Solveur industriel, gratuit et maintenu par Google. Il donne une très bonne solution en temps limité, et la métaheuristique évite de rester bloqué dans un optimum local. |
+| **Held-Karp** (programmation dynamique exacte) pour contrôler | Faire confiance à OR-Tools | Sans optimum de référence, impossible de dire si un solveur est bon. Ici OR-Tools atteint l'optimum sur 100 % des 564 commandes de 10 lignes ou moins. |
+| **S-shape calculé comme une politique** | Évaluer l'ordre S-shape avec le plus court chemin | Un préparateur qui suit le S-shape traverse toute l'allée. Le calculer autrement le rendrait meilleur qu'en réalité et fausserait la comparaison. |
+| **Batching** par similarité d'allées | Pas de regroupement | Une tournée de 4 commandes partage les déplacements : environ −64 % de distance par commande (hors capacité du chariot). |
+
+**Le résultat à retenir** : sur 1 000 commandes, OR-Tools fait −52 % face à l'ordre de la commande
+et −14 % face au S-shape. Le S-shape reste à +17 % de l'optimum en moyenne, mais il ne demande
+aucun calcul, ce qui explique sa popularité sur le terrain.
+
+### Exercice
+
+Complète `exercises/ex3_return.py` : l'heuristique **« return »**, où l'on entre dans chaque allée,
+puis on ressort du même côté.
+Validation : `uv run pytest exercises/test_ex3_return.py -q`.
+
+### Questions d'entretien
+
+1. *Le problème du voyageur de commerce est NP-difficile : comment OR-Tools fait-il en 100 ms ?*
+   → Il ne prouve pas l'optimalité : il construit une solution gloutonne puis l'améliore par
+   recherche locale (échanges de segments, 2-opt…), guidée par des pénalités pour sortir des
+   optimums locaux. Avec 10 à 40 points, c'est largement suffisant ; on l'a vérifié avec Held-Karp.
+2. *Pourquoi ne pas toujours utiliser l'optimum exact ?* → Held-Karp coûte O(n²·2ⁿ) : 10 points
+   prennent environ 40 ms, mais 25 points demanderaient des heures et des gigaoctets de mémoire.
+   C'est le compromis classique entre exactitude et temps de calcul.

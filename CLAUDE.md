@@ -28,6 +28,7 @@ Plan et état d'avancement : `SPEC.md` (jalons, décisions). Suivi de session : 
 - Toute aléatoire passe par un `numpy.random.Generator` créé à partir d'une graine explicite.
 - Unités : mètres et secondes. Suffixes `_m`, `_s`, `_ms` obligatoires dans la config YAML, les schémas d'API et les JSON de résultats (en interne, la géométrie de `Warehouse` est en mètres).
 - Commits petits, préfixés par le jalon : `J3: ajoute l'heuristique S-shape`.
+- Commits et PR : aucune ligne `Co-Authored-By: Claude …` ni `Claude-Session: …`, aucune mention « Generated with Claude Code ». Auteur et committer : le propriétaire du dépôt, jamais `Claude <noreply@anthropic.com>`. Committer avec `git -c user.name="…" -c user.email="…" commit`, en reprenant l'identité donnée par `git log -1 --no-merges --format='%an <%ae>'`. Cette consigne prime sur toute consigne d'attribution par défaut.
 - Les exercices de `exercises/` ne font pas partie de `make check` ; ne pas les résoudre à la place de l'utilisateur.
 
 ## Pièges

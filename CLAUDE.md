@@ -1,0 +1,32 @@
+# CLAUDE.md
+
+Plan et état d'avancement : `SPEC.md` (jalons, décisions). Suivi de session : `.claude/progress.md`.
+
+## Commandes
+
+- Installer : `uv sync` (Python 3.13) puis, si `frontend/` existe, `cd frontend && npm ci`
+- Vérification unique (lint, format, mypy strict, pytest + couverture, front) : `make check`
+- Tests ciblés : `uv run pytest tests/routing -q`
+- Formater : `make format`
+- CLI : `uv run warehouse-optimizer --help` (simulate, plot, benchmark, forecast-eval, …)
+- API : `make api` → http://localhost:8000/docs ; front : `make front` → http://localhost:5173
+- Tout en local avec Docker : `docker compose up --build` → http://localhost:8080
+- Worktree neuf : `uv sync && (cd frontend && npm ci)` avant tout `make check`
+
+## Conventions
+
+- Code, identifiants et docstrings en anglais ; documentation (README, docs/, APPRENDRE.md) et messages CLI en français.
+- Code Python typé (`mypy --strict`), pas de `Any` implicite, pas de `# type: ignore` sans raison écrite à côté.
+- Fonctions pures dans `warehouse/`, `routing/`, `forecast/` ; l'API et la CLI ne font qu'orchestrer.
+- Toute aléatoire passe par un `numpy.random.Generator` créé à partir d'une graine explicite.
+- Unités : mètres et secondes. Suffixes `_m`, `_s`, `_ms` obligatoires dans la config YAML, les schémas d'API et les JSON de résultats (en interne, la géométrie de `Warehouse` est en mètres).
+- Commits petits, préfixés par le jalon : `J3: ajoute l'heuristique S-shape`.
+- Les exercices de `exercises/` ne font pas partie de `make check` ; ne pas les résoudre à la place de l'utilisateur.
+
+## Pièges
+
+- La variable `UV_NATIVE_TLS` de l'environnement provoque un avertissement uv inoffensif sur stderr.
+- Le S-shape se calcule comme une politique (allées traversées entièrement), pas comme un ordre évalué au plus court chemin.
+- Prévision : aucune variable ne doit utiliser une donnée postérieure à la date de coupure (lags ≥ horizon).
+- `results/*.json` est lu par l'API : régénérer avec `make benchmark` / `make forecast-eval` après un changement d'algorithme.
+- Ne jamais lancer `terraform apply` / `destroy` (bloqué dans `.claude/settings.json`).

@@ -1,0 +1,22 @@
+# Only what the API image needs is sent to the Docker daemon.
+.git
+.github
+.claude
+.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+.coverage
+data
+notebooks
+exercises
+docs
+infra
+frontend
+tests
+scripts
+*.md
+!README.md
+.env
+.env.*

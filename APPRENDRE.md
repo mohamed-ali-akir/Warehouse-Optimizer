@@ -196,3 +196,34 @@ Voir `frontend/exercises.md` : afficher la **durée de marche** estimée sous ch
    propres tests.
 2. *Comment le front gère-t-il deux requêtes lancées l'une après l'autre ?* → `useAsync` numérote les
    appels : seule la réponse du dernier est affichée, même si une réponse plus ancienne arrive après.
+
+---
+
+## J7 — Docker, Terraform Azure, CI/CD
+
+### Choix techniques
+
+| Choix | Alternatives écartées | Pourquoi |
+|---|---|---|
+| **Images multi-étapes, non-root** | Une seule étape avec les outils de build | L'image finale ne contient ni compilateur ni `uv` ni `node_modules` : plus petite et moins de surface d'attaque. L'utilisateur `app` (uid 10001) limite les dégâts en cas de faille. |
+| **nginx relaie `/api`** vers l'API (cible = variable d'environnement) | URL de l'API compilée dans le front, CORS | Une seule image du front pour le local et pour Azure, et pas de CORS à gérer. |
+| **Azure Container Apps** (plan Consumption, `min_replicas = 0`) | AKS (Kubernetes managé), App Service, VM | Container Apps donne l'essentiel de Kubernetes (révisions, autoscaling, ingress HTTPS) sans cluster à administrer, et coûte 0 € au repos. AKS demanderait des nœuds payés en permanence et beaucoup d'exploitation pour 2 conteneurs. |
+| **Terraform** (infrastructure as code) | Clics dans le portail, scripts `az` | L'infrastructure est versionnée, relue en PR, reproductible et destructible en une commande. |
+| **OIDC GitHub → Azure** + identité managée pour l'ACR | Secret de service principal dans GitHub, compte admin de l'ACR | Aucun mot de passe à stocker ni à faire tourner : GitHub reçoit un jeton de courte durée, limité à `main` et à l'environnement `production`. |
+| **Déploiement = CI réutilisée + images taguées par SHA** | Tag `latest` | On ne déploie que du code vérifié, et on sait exactement quel commit tourne (retour arrière facile). |
+
+### Exercice
+
+Ajoute à `infra/terraform/variables.tf` une variable `api_cpu` (nombre, défaut `1.0`, validation : 0.25 à 2),
+utilise-la dans `main.tf` pour le `cpu` du conteneur API, et ajuste la mémoire (`"${var.api_cpu * 2}Gi"`).
+Validation : `cd infra/terraform && terraform fmt -check && terraform init -backend=false && terraform validate`.
+
+### Questions d'entretien
+
+1. *Quelle différence entre une image et un conteneur ? Pourquoi « multi-étapes » ?* → L'image est le
+   modèle en lecture seule, le conteneur une instance qui s'exécute. Le multi-étapes construit dans une
+   image « atelier » et ne copie que le résultat dans une image finale minimale.
+2. *Pourquoi Container Apps plutôt qu'AKS ?* → Pour 2 conteneurs sans état, AKS apporterait la complexité
+   d'un cluster (nœuds, mises à jour, réseau) et un coût fixe. Container Apps est serverless : mise à
+   l'échelle automatique jusqu'à zéro et facturation à l'usage. AKS se justifierait pour des dizaines de
+   services, des besoins réseau avancés ou des opérateurs Kubernetes.

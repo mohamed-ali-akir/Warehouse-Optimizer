@@ -136,7 +136,7 @@ Exclu :
 - Effort conseillé : medium
 - Branche : `phase-4-api-front`
 
-### J7 — Docker, Terraform Azure, CI/CD
+### J7 — Docker, Terraform Azure, CI/CD  ✅
 - Livrable : `docker/api.Dockerfile`, `frontend/Dockerfile` (multi-étapes, non-root),
   `docker-compose.yml`, `infra/terraform/` (RG, Log Analytics, ACR, environnement + 2 Container
   Apps, identité managée AcrPull, OIDC GitHub optionnel), workflows `ci.yml` et `deploy.yml`.
@@ -199,6 +199,17 @@ Exclu :
   Swagger UI fonctionne derrière `/api/docs`. Valeurs par défaut de productivité lues depuis l'API.
 - **Session interrompue** par une limite d'utilisation pendant la revue de J6 : revue relancée à la
   reprise, aucun travail perdu (tout était sur disque).
+
+- **J7, vérifications réelles dans ce conteneur** :
+  - `docker compose` démarre les deux images (`healthy`, utilisateur non-root) ; `/api/*`, `/api/docs` et la SPA fonctionnent à travers nginx.
+  - `terraform validate` passe (azurerm 4.81, azuread 3.10), via un miroir local des providers, car `registry.terraform.io` est bloqué ici.
+  - `actionlint` passe sur les workflows.
+  - Le build local a utilisé une variante temporaire des Dockerfiles (certificat du proxy et `libgomp` copié depuis `python:3.13`), car `deb.debian.org` et `ghcr.io` sont bloqués dans ce conteneur. Les Dockerfiles livrés sont les versions standard (apt, PyPI), construites telles quelles par la CI GitHub.
+- **Déploiement en deux `apply`** : les Container Apps ne sont créées que lorsque les images du projet
+  existent (pas d'image de démonstration au mauvais port) ; le pipeline pousse les images même si les
+  apps n'existent pas encore, puis Terraform ignore les changements d'image.
+- **Rôle du pipeline** : `Contributor` limité au groupe de ressources du projet (configurable,
+  `github_deploy_role`) + `AcrPush` ; compromis documenté dans `docs/DECISIONS.md`.
 
 ## Écarts avec le prompt d'origine (et pourquoi)
 

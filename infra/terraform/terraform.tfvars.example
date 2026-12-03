@@ -1,0 +1,8 @@
+# Copier en terraform.tfvars (ignoré par git) et adapter. Aucune valeur secrète ici.
+project           = "whopt"
+location          = "francecentral"
+github_repository = "votre-compte/Warehouse-Optimizer"
+
+# 2e apply seulement, une fois les images poussées dans l'ACR :
+# api_image = "<acr_login_server>/warehouse-optimizer-api:<tag>"
+# web_image = "<acr_login_server>/warehouse-optimizer-web:<tag>"

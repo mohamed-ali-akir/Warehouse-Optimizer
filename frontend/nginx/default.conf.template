@@ -1,0 +1,53 @@
+# Rendered at startup by the nginx image: ${API_UPSTREAM} comes from the environment
+# (http://api:8000 with docker compose, https://<api>.<env-domain> on Azure Container Apps).
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # /api/xyz -> ${API_UPSTREAM}/xyz
+    location /api/ {
+        proxy_pass ${API_UPSTREAM}/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $proxy_host;
+        proxy_ssl_server_name on;
+        proxy_set_header X-Request-ID $request_id;
+        # Tells the API it is served under /api (Swagger UI and OpenAPI "servers").
+        proxy_set_header X-Forwarded-Prefix /api;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    # Swagger UI (/api/docs) loads its schema from the absolute path /openapi.json.
+    location = /openapi.json {
+        proxy_pass ${API_UPSTREAM}/openapi.json;
+        proxy_set_header Host $proxy_host;
+        proxy_ssl_server_name on;
+    }
+
+    location /assets/ {
+        expires 1y;
+        # add_header in a location replaces the server-level ones: repeat them.
+        add_header Cache-Control "public, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    }
+
+    # Single-page application: unknown paths serve index.html (Vue router).
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

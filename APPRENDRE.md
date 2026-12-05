@@ -106,7 +106,7 @@ Validation : `uv run pytest exercises/test_ex3_return.py -q`.
 
 | Choix | Alternatives écartées | Pourquoi |
 |---|---|---|
-| **Jeu synthétique déterministe** (graine) par défaut, M5 en option | Uniquement M5, données d'entreprise | Tout marche sans compte Kaggle ni téléchargement, les chiffres sont reproductibles, et aucune donnée réelle d'entreprise n'est utilisée. |
+| **Jeu public réel Online Retail II** (UCI, CC BY 4.0, agrégat de 43 ko inclus) par défaut ; jeu synthétique et M5 en option | Uniquement le synthétique, uniquement M5 | Des chiffres mesurés sur de vraies ventes, sans compte Kaggle ni téléchargement ; le synthétique reste utile pour tester un modèle sur des effets connus. |
 | **Deux modèles de référence** (naïf « semaine précédente », moyenne des 4 derniers mêmes jours) | Comparer LightGBM à rien | Un modèle complexe n'a de valeur que s'il bat un modèle simple : la référence donne l'échelle. |
 | **LightGBM global** (un modèle pour toutes les séries) avec calendrier et lags ≥ horizon | ARIMA/Prophet par série, réseau de neurones | Rapide, apprend les effets communs (Black Friday, lundis chargés) sur plus de données, utilise les fériés et promotions connus à l'avance. Prophet ajouterait une dépendance lourde. |
 | **Validation à origine glissante** (12 coupures de 14 jours) | K-fold aléatoire, un seul découpage train/test | Le K-fold apprend sur le futur et donne des scores trop optimistes ; plusieurs coupures évitent de juger sur une seule période chanceuse. |
@@ -118,8 +118,11 @@ La **fuite de données** est le piège principal : un test modifie toutes les va
 coupure et vérifie que les prévisions ne changent pas d'un chiffre
 (`tests/forecast/test_forecast_validation.py`).
 
-**Résultat** (jeu synthétique, horizon 14 jours, 12 coupures) : MAE naïf 342, moyenne saisonnière 300,
-LightGBM **172** lignes/jour (−50 % vs naïf), MAPE de LightGBM 8,6 %.
+**Résultat** (horizon 14 jours, 12 coupures) :
+- Online Retail II, données réelles (par défaut) : MAE naïf 279, moyenne saisonnière **260** (−7 %),
+  LightGBM 283 lignes/jour. Le modèle le plus simple gagne : c'est pour cela qu'on garde des références.
+- jeu synthétique (`--source synthetic`) : MAE naïf 342, moyenne saisonnière 300, LightGBM **172**
+  (−50 % vs naïf), MAPE de LightGBM 8,6 %.
 
 ### Exercice
 

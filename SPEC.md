@@ -243,3 +243,6 @@ Exclu :
 - J4 (jeu synthétique, 4 séries, horizon 14 j, 12 coupures à origine glissante) : MAE naïf J-7
   341,8 ; moyenne saisonnière 299,5 ; **LightGBM 171,7 lignes/jour (−49,8 % vs naïf)**,
   RMSE 345,9, MAPE 8,6 %, WAPE 8,8 %.
+- Source par défaut passée à Online Retail II (UCI, CC BY 4.0, 2 séries, 2009-12-01 → 2011-12-08,
+  même protocole) : MAE naïf J-7 279,3 ; **moyenne saisonnière 259,5 (−7,1 %)** ; LightGBM 282,7
+  (+1,2 %) ; WAPE 31,9 / 29,7 / 32,3 %.

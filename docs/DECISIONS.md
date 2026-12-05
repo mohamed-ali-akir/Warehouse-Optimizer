@@ -73,16 +73,25 @@ Chaque décision suit le même format : **contexte**, **décision**, **alternati
 
 ## 2. Prévision de la demande
 
-### D6 — Jeu synthétique par défaut, M5 en option
+### D6 — Jeu réel Online Retail II par défaut, synthétique et M5 en option
 
-- **Contexte** : le projet ne doit utiliser aucune donnée d'entreprise et doit fonctionner sans compte
-  Kaggle.
-- **Décision** : un générateur déterministe produit 3 ans de lignes de commande par jour pour 4
-  catégories, avec tendance, saisonnalités, fériés français (Pâques calculé), soldes, Black Friday et
-  fermeture le dimanche. Le jeu public M5 (Kaggle) peut le remplacer. Il est agrégé par magasin, le
-  magasin jouant le rôle d'un site de préparation.
-- **Conséquences** : les résultats sont reproductibles, et tout se lance sans configuration. Sur des
-  données réelles, l'écart entre les modèles sera plus faible, ce que le README indique.
+- **Contexte** : le projet doit fonctionner sans compte ni téléchargement, et ses chiffres de prévision
+  doivent être crédibles. Un jeu synthétique ne mesure que la capacité d'un modèle à retrouver les
+  règles du générateur.
+- **Décision** : par défaut, le jeu public **Online Retail II** (UCI, CC BY 4.0) : les lignes de facture
+  d'un e-commerçant britannique, comptées par jour en deux séries (Royaume-Uni, international). Une
+  ligne de facture correspond à une ligne à préparer. L'agrégat pèse 43 ko : il est inclus dans le
+  paquet, et `scripts/build_online_retail.py` le reconstruit depuis la source officielle (contrôle du
+  nombre de lignes brutes). Le calendrier (samedis, fériés anglais, Pâques, fermeture de fin d'année)
+  est codé, car il est connu à l'avance ; un test vérifie qu'il explique tous les jours de l'historique
+  sauf un samedi travaillé. Le générateur synthétique (`--source synthetic`) et M5 (`--source m5`)
+  restent disponibles.
+- **Alternatives** :
+  - M5 par défaut : 450 Mo, compte Kaggle obligatoire, licence de compétition ;
+  - Online Retail (première version, 1 an) : trop court pour un an d'apprentissage plus 6 mois de test ;
+  - téléchargement au premier lancement : l'API et la CI dépendraient du réseau.
+- **Conséquences** : sur ces données réelles, LightGBM ne bat pas la moyenne saisonnière (voir D7),
+  ce que le README indique. Le dernier jour de l'extrait (arrêté à midi) est retiré.
 
 ### D7 — LightGBM global avec variables calendaires
 
@@ -97,7 +106,9 @@ Chaque décision suit le même format : **contexte**, **décision**, **alternati
     externes ;
   - Prophet : dépendance lourde, moins précis en général sur ce type de données ;
   - réseau de neurones (LSTM) : beaucoup de données nécessaires, réglage long, peu interprétable.
-- **Conséquences** : la MAE est divisée par 2 par rapport au modèle naïf. L'entraînement prend environ
+- **Conséquences** : sur le jeu synthétique, la MAE est divisée par 2 par rapport au modèle naïf ; sur
+  Online Retail II, LightGBM fait légèrement moins bien que le naïf (MAE 283 contre 279) et la moyenne
+  saisonnière gagne (260). Deux ans d'historique ne suffisent pas à ce modèle. L'entraînement prend environ
   1 s, assez peu pour une requête d'API. Le modèle est déterministe (graine, un seul thread).
 
 ### D8 — Validation à origine glissante et métriques

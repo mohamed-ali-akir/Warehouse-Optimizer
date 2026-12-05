@@ -86,9 +86,8 @@ Exclu :
 
 ### J1 — Socle et outillage ✅
 - Livrable : structure `src/`, `pyproject.toml` (toutes les dépendances), `Makefile`
-  (`make check`), CLAUDE.md, `.claude/` (hooks, permissions, relecteur, règles),
-  `.env.example`, CI GitHub Actions minimale, premier test.
-- Critères vérifiables : `make check` = 0 ; le Stop hook bloque quand un test échoue.
+  (`make check`), `.env.example`, CI GitHub Actions minimale, premier test.
+- Critères vérifiables : `make check` = 0 ; un test qui échoue fait échouer la commande.
 - Commande de vérification : `make check`
 - Dépend de : —
 - Effort conseillé : medium
@@ -192,9 +191,6 @@ Exclu :
 - **Front → API via un reverse proxy nginx** (`/api`) dont la cible vient d'une variable
   d'environnement (`API_UPSTREAM`) : la même image sert en local (compose) et sur Azure, sans CORS
   ni URL figée au build.
-- **Permissions `.claude`** : `ask` uniquement sur les push vers `main` et `deny` sur les push forcés
-  et `terraform apply/destroy` (l'utilisateur a autorisé les push des branches de phase). Lecture
-  interdite de `.env`, `.env.local`, `*.tfvars`, `*.tfstate` et `secrets/` (`.env.example` reste lisible).
 - **Exercices du mode apprentissage** dans `exercises/` (hors `make check`) : un exercice non fait
   ne casse pas la vérification.
 

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
+from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, cast
@@ -48,6 +50,8 @@ logger = logging.getLogger("warehouse_optimizer.api")
 #: (3 models x 3 sources x 5 tiers) and a client cannot force a retraining per request.
 HORIZON_TIERS: tuple[int, ...] = (7, 14, 28, 42, 60)
 M5_MISSING = "Jeu M5 non disponible sur ce serveur : utilisez source=online_retail."
+BUSY = "Serveur occupé : trop de calculs en cours, réessayez dans quelques secondes."
+BUSY_RETRY_AFTER_S = 5
 
 
 def get_settings_dep(request: Request) -> Settings:
@@ -56,6 +60,25 @@ def get_settings_dep(request: Request) -> Settings:
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
+
+
+def compute_slot(request: Request) -> Iterator[None]:
+    """Hold one of the ``max_concurrent_computations`` slots for a CPU-bound request.
+
+    Without a free slot the request is refused at once (503 + ``Retry-After``) instead of
+    queuing in the thread pool, where it would also delay ``/health`` (OWASP A06 / A10).
+    """
+    slots: threading.BoundedSemaphore = request.app.state.compute_slots
+    if not slots.acquire(blocking=False):
+        logger.warning("compute slots busy", extra={"path": request.url.path})
+        raise HTTPException(503, BUSY, headers={"Retry-After": str(BUSY_RETRY_AFTER_S)})
+    try:
+        yield
+    finally:
+        slots.release()
+
+
+ComputeSlot = Depends(compute_slot)
 
 
 @lru_cache(maxsize=4)
@@ -155,7 +178,8 @@ def sample_orders(
     "/optimize-route",
     response_model=OptimizeRouteResponse,
     tags=["Routage"],
-    responses={404: {"model": ErrorResponse}},
+    responses={404: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+    dependencies=[ComputeSlot],
     summary="Optimise le trajet d'une commande",
     description=(
         "Calcule le trajet de chaque méthode demandée (ordre de la commande, S-shape, "
@@ -240,6 +264,7 @@ def training_horizon(horizon_days: int) -> int:
     response_model=ForecastResult,
     tags=["Prévision"],
     responses={404: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+    dependencies=[ComputeSlot],
     summary="Prévoit la demande et l'effectif",
     description=(
         "Prévoit la demande (lignes de commande par jour) et le nombre de préparateurs "

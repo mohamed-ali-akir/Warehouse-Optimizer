@@ -80,7 +80,7 @@ export interface StaffingParams {
 }
 
 export interface ForecastOptions {
-  source: "synthetic" | "m5";
+  source: "online_retail" | "synthetic" | "m5";
   series: string[];
   models: ModelName[];
   max_horizon_days: number;
@@ -91,7 +91,7 @@ export interface ForecastRequest {
   series_id: string;
   horizon_days: number;
   model: ModelName;
-  source?: "synthetic" | "m5";
+  source?: "online_retail" | "synthetic" | "m5";
   history_days?: number;
   staffing?: Partial<StaffingParams>;
 }

@@ -42,7 +42,7 @@ describe("DashboardView", () => {
     const w = mount(DashboardView);
     await flushPromises();
     expect(api.forecast).toHaveBeenCalledWith({
-      series_id: "electronics",
+      series_id: "united_kingdom",
       model: "lightgbm",
       horizon_days: 14,
       staffing: { lines_per_hour: 120, hours_per_shift: 7, safety_margin: 0.1 },

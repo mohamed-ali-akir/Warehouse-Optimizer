@@ -21,7 +21,7 @@ const MODEL_LABELS: Record<ModelName, string> = {
 };
 
 const form = reactive({
-  series_id: "electronics",
+  series_id: "united_kingdom",
   model: "lightgbm" as ModelName,
   horizon_days: 14,
   lines_per_hour: 120,
@@ -261,7 +261,7 @@ const pickersOptions = computed<ChartOptions<"bar">>(() => ({
     <h2>Prévision de la demande et effectif</h2>
     <form class="card form" @submit.prevent="runForecast">
       <label>
-        Catégorie
+        Série
         <select v-model="form.series_id" name="series">
           <option v-for="s in options.data.value?.series ?? [form.series_id]" :key="s" :value="s">
             {{ s }}

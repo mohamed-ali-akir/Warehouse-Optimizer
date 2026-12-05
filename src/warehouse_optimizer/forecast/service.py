@@ -2,15 +2,16 @@
 
 Interface
 ---------
-``list_series(source="synthetic") -> list[str]``
-    Sorted names of the available series (synthetic: ``electronics``,
-    ``fashion``, ``home``, ``toys``; M5: one per store, e.g. ``CA_1``).
+``list_series(source="online_retail") -> list[str]``
+    Sorted names of the available series (online_retail: ``international``,
+    ``united_kingdom``; synthetic: ``electronics``, ``fashion``, ``home``,
+    ``toys``; M5: one per store, e.g. ``CA_1``).
 
 ``list_models() -> list[str]``
     ``["naive_last_week", "seasonal_mean", "lightgbm"]``.
 
 ``run_forecast(series_id, horizon_days=14, model_name="lightgbm", *,
-staffing_params=None, source="synthetic", history_days=56,
+staffing_params=None, source="online_retail", history_days=56,
 with_backtest=True) -> ForecastResult``
     Fits the model on the whole history (all series, global model), forecasts
     the ``horizon_days`` days after the last observed day for ``series_id``,
@@ -36,7 +37,7 @@ Errors (to map to HTTP codes)
 Performance
     Datasets, fitted models and backtests are cached in memory (keyed by source,
     model and horizon), so only the first call for a given combination pays the
-    training cost (well under 2 s on the synthetic data); later calls for any
+    training cost (well under 2 s on the default data); later calls for any
     series reuse the global model. :func:`clear_cache` empties the caches.
     The service uses the default configuration of
     :class:`~warehouse_optimizer.forecast.config.ForecastConfig`.
@@ -58,9 +59,9 @@ from warehouse_optimizer.forecast.validation import backtest
 
 MAX_HORIZON_DAYS = 60
 SERVICE_BACKTEST_FOLDS = 3
-SOURCES: tuple[str, ...] = ("synthetic", "m5")
+SOURCES: tuple[str, ...] = ("online_retail", "synthetic", "m5")
 
-type SourceName = Literal["synthetic", "m5"]
+type SourceName = Literal["online_retail", "synthetic", "m5"]
 
 
 class UnknownSeriesError(LookupError):
@@ -121,6 +122,8 @@ def _config() -> ForecastConfig:
 
 
 def _check_source(source: str) -> SourceName:
+    if source == "online_retail":
+        return "online_retail"
     if source == "synthetic":
         return "synthetic"
     if source == "m5":
@@ -152,7 +155,7 @@ def _new_model(model_name: str, horizon_days: int) -> Forecaster:
     )
 
 
-@lru_cache(maxsize=32)
+@lru_cache(maxsize=48)
 def _forecast_all(source: SourceName, model_name: str, horizon_days: int) -> pd.DataFrame:
     dataset = _dataset(source)
     future = future_frame(dataset, horizon_days)
@@ -161,7 +164,7 @@ def _forecast_all(source: SourceName, model_name: str, horizon_days: int) -> pd.
     return pred.merge(future.loc[:, ["date", "series_id", "is_open"]], on=["date", "series_id"])
 
 
-@lru_cache(maxsize=32)
+@lru_cache(maxsize=48)
 def _backtest_by_series(
     source: SourceName, model_name: str, horizon_days: int
 ) -> dict[str, dict[str, float]]:
@@ -189,7 +192,7 @@ def list_models() -> list[str]:
     return list(MODEL_NAMES)
 
 
-def list_series(source: str = "synthetic") -> list[str]:
+def list_series(source: str = "online_retail") -> list[str]:
     """Sorted series names of a source."""
     return _dataset(_check_source(source)).series_ids
 
@@ -204,7 +207,7 @@ def run_forecast(
     model_name: str = "lightgbm",
     *,
     staffing_params: StaffingParams | None = None,
-    source: str = "synthetic",
+    source: str = "online_retail",
     history_days: int = 56,
     with_backtest: bool = True,
 ) -> ForecastResult:

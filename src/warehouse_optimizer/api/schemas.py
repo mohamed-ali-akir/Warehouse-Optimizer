@@ -11,7 +11,7 @@ from warehouse_optimizer.forecast.staffing import StaffingParams
 
 MethodName = Literal["naive", "sshape", "ortools"]
 ModelName = Literal["naive_last_week", "seasonal_mean", "lightgbm"]
-SourceName = Literal["synthetic", "m5"]
+SourceName = Literal["online_retail", "synthetic", "m5"]
 ALL_METHODS: tuple[MethodName, ...] = ("naive", "sshape", "ortools")
 
 
@@ -129,7 +129,7 @@ class ForecastRequest(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "series_id": "electronics",
+                    "series_id": "united_kingdom",
                     "horizon_days": 14,
                     "model": "lightgbm",
                     "staffing": {"lines_per_hour": 120, "hours_per_shift": 7},
@@ -138,10 +138,10 @@ class ForecastRequest(BaseModel):
         }
     )
 
-    series_id: str = Field(default="electronics", min_length=1, max_length=64)
+    series_id: str = Field(default="united_kingdom", min_length=1, max_length=64)
     horizon_days: int = Field(default=14, ge=1, le=MAX_HORIZON_DAYS)
     model: ModelName = "lightgbm"
-    source: SourceName = "synthetic"
+    source: SourceName = "online_retail"
     history_days: int = Field(default=56, ge=7, le=730)
     staffing: StaffingParams | None = Field(
         default=None, description="Hypothèses de productivité (défaut : configs/forecast.yaml)"

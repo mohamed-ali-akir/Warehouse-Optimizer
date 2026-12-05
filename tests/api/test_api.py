@@ -168,14 +168,17 @@ def test_optimize_route_errors(client: TestClient, payload: dict[str, object], s
 
 def test_forecast_options(client: TestClient) -> None:
     body = client.get("/forecast/options").json()
-    assert "electronics" in body["series"]
+    assert body["source"] == "online_retail"
+    assert body["series"] == ["international", "united_kingdom"]
     assert "lightgbm" in body["models"]
     assert body["default_staffing"]["lines_per_hour"] > 0
+    synthetic = client.get("/forecast/options", params={"source": "synthetic"}).json()
+    assert "electronics" in synthetic["series"]
 
 
 def test_forecast_with_staffing(client: TestClient) -> None:
     payload = {
-        "series_id": "electronics",
+        "series_id": "united_kingdom",
         "horizon_days": 7,
         "model": "seasonal_mean",
         "staffing": {"lines_per_hour": 100, "hours_per_shift": 7, "safety_margin": 0},
@@ -183,6 +186,7 @@ def test_forecast_with_staffing(client: TestClient) -> None:
     r = client.post("/forecast", json=payload)
     assert r.status_code == 200
     body = r.json()
+    assert body["source"] == "online_retail"
     assert len(body["forecast"]) == 7
     for point in body["forecast"]:
         expected = 0 if not point["is_open"] else max(1, -(-point["value"] // 700))

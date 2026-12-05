@@ -20,14 +20,15 @@ from warehouse_optimizer.forecast.staffing import StaffingParams, pickers_needed
 def lightgbm_result() -> ForecastResult:
     service.clear_cache()
     start = time.perf_counter()
-    result = run_forecast("toys", horizon_days=14, model_name="lightgbm")
+    result = run_forecast("toys", horizon_days=14, model_name="lightgbm", source="synthetic")
     elapsed = time.perf_counter() - start
     assert elapsed < 2.0, f"cold run_forecast took {elapsed:.2f} s"
     return result
 
 
 def test_list_series_and_models() -> None:
-    assert list_series() == ["electronics", "fashion", "home", "toys"]
+    assert list_series() == ["international", "united_kingdom"]
+    assert list_series("synthetic") == ["electronics", "fashion", "home", "toys"]
     assert list_models() == ["naive_last_week", "seasonal_mean", "lightgbm"]
 
 
@@ -54,7 +55,7 @@ def test_forecast_result_content(lightgbm_result: ForecastResult) -> None:
 
 def test_warm_call_is_fast(lightgbm_result: ForecastResult) -> None:
     start = time.perf_counter()
-    other = run_forecast("fashion", horizon_days=14, model_name="lightgbm")
+    other = run_forecast("fashion", horizon_days=14, model_name="lightgbm", source="synthetic")
     assert time.perf_counter() - start < 0.5
     assert other.series_id == "fashion"
     assert lightgbm_result.forecast[0].date == other.forecast[0].date
@@ -69,6 +70,7 @@ def test_custom_staffing_and_baseline_model() -> None:
         staffing_params=params,
         history_days=10,
         with_backtest=False,
+        source="synthetic",
     )
     assert r.backtest is None
     assert r.staffing == params
@@ -81,10 +83,26 @@ def test_custom_staffing_and_baseline_model() -> None:
     assert all(p.pickers == 0 and not p.is_open for p in sundays)
 
 
+def test_default_source_is_online_retail() -> None:
+    r = run_forecast("united_kingdom", horizon_days=21, model_name="seasonal_mean")
+    assert r.source == "online_retail"
+    assert r.history[-1].date.isoformat() == "2011-12-08"
+    assert r.forecast[0].date.isoformat() == "2011-12-09"
+    assert r.backtest is not None
+    assert r.backtest.mae > 0
+    closed = {p.date.isoformat() for p in r.forecast if not p.is_open}
+    # Saturdays, bank holidays (26-27 Dec 2011) and the year-end break are not staffed.
+    assert {"2011-12-10", "2011-12-24", "2011-12-26", "2011-12-27"} <= closed
+    assert "2011-12-11" not in closed  # the site works on Sundays
+    assert all(p.pickers == 0 for p in r.forecast if not p.is_open)
+    assert all(p.pickers > 0 for p in r.forecast if p.is_open)
+
+
 @pytest.mark.parametrize(
     ("kwargs", "error"),
     [
         ({"series_id": "unknown"}, UnknownSeriesError),
+        ({"series_id": "toys"}, UnknownSeriesError),  # synthetic series, default source
         ({"series_id": "toys", "horizon_days": 0}, ValueError),
         ({"series_id": "toys", "horizon_days": MAX_HORIZON_DAYS + 1}, ValueError),
         ({"series_id": "toys", "model_name": "prophet"}, ValueError),

@@ -9,7 +9,7 @@ REPO_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "forecast.yaml"
 
 def test_repository_config_is_valid() -> None:
     cfg = load_config(REPO_CONFIG)
-    assert cfg.source == "synthetic"
+    assert cfg.source == "online_retail"
     assert cfg.backtest.horizon_days == 14
     assert cfg.staffing.lines_per_hour == 120
     assert cfg.models.lightgbm.num_threads == 1

@@ -22,6 +22,7 @@ from warehouse_optimizer.paths import DOCS_IMG_DIR, RESULTS_DIR, resolve
 class SourceOption(StrEnum):
     """Data source choices."""
 
+    online_retail = "online_retail"
     synthetic = "synthetic"
     m5 = "m5"
 
@@ -65,7 +66,7 @@ def forecast_eval(
     typer.echo(f"Chargement des données ({src})…")
     try:
         dataset = load_dataset(
-            "m5" if src == "m5" else "synthetic",
+            src,
             seed=cfg.synthetic.seed,
             start=cfg.synthetic.start,
             days=cfg.synthetic.days,

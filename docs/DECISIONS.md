@@ -81,8 +81,9 @@ Chaque décision suit le même format : **contexte**, **décision**, **alternati
 - **Décision** : par défaut, le jeu public **Online Retail II** (UCI, CC BY 4.0) : les lignes de facture
   d'un e-commerçant britannique, comptées par jour en deux séries (Royaume-Uni, international). Une
   ligne de facture correspond à une ligne à préparer. L'agrégat pèse 43 ko : il est inclus dans le
-  paquet, et `scripts/build_online_retail.py` le reconstruit depuis la source officielle (contrôle du
-  nombre de lignes brutes). Le calendrier (samedis, fériés anglais, Pâques, fermeture de fin d'année)
+  paquet, et `scripts/build_online_retail.py` le reconstruit depuis la source officielle (HTTPS seul,
+  redirections comprises, taille plafonnée, somme SHA-256 épinglée, contrôle du nombre de lignes
+  brutes). Le calendrier (samedis, fériés anglais, Pâques, fermeture de fin d'année)
   est codé, car il est connu à l'avance ; un test vérifie qu'il explique tous les jours de l'historique
   sauf un samedi travaillé. Le générateur synthétique (`--source synthetic`) et M5 (`--source m5`)
   restent disponibles.

@@ -19,3 +19,8 @@ Régénérer le fichier depuis la source officielle :
 ```bash
 uv run --extra retail python scripts/build_online_retail.py
 ```
+
+Le script n'accepte l'archive téléchargée que si sa somme SHA-256 est celle de la constante
+`EXPECTED_SHA256`. Tant qu'elle est vide, il s'arrête et affiche la somme reçue : la renseigner
+après un premier téléchargement vérifié (le CSV régénéré doit être identique, `git diff` vide).
+Avec `--archive`, un fichier local n'est pas comparé à cette somme.

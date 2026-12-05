@@ -142,6 +142,7 @@ Toutes les décisions, avec les alternatives écartées, sont détaillées dans
   - arrondi de l'effectif.
 - Une seule commande de vérification, `make check`. Elle tourne en CI à chaque PR, avec aussi
   `terraform validate` et le build des images Docker.
+- Audit OWASP Top 10 (2025) assisté par IA : [docs/OWASP.md](docs/OWASP.md), revue IA sur chaque PR.
 - Une PR par phase. Chaque phase a été relue par une revue de code automatisée et par un relecteur
   indépendant, avant correction.
 

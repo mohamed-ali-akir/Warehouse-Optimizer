@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -120,6 +121,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.started = time.monotonic()
+    # Bounds CPU-bound work so that a burst of requests cannot starve /health (see routes).
+    app.state.compute_slots = threading.BoundedSemaphore(settings.max_concurrent_computations)
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,

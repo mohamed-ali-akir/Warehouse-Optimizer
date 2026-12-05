@@ -163,6 +163,38 @@ def test_optimize_route_errors(client: TestClient, payload: dict[str, object], s
     assert client.post("/optimize-route", json=payload).status_code == status
 
 
+# --- resource limits (OWASP A06 / A10: unbounded CPU consumption) -------------------
+
+
+def test_heavy_endpoints_are_rejected_when_all_compute_slots_are_busy(tmp_path: Path) -> None:
+    """A public client must not be able to queue unlimited CPU-bound solves (OR-Tools, LightGBM):
+    once every slot is taken, heavy endpoints answer 503 at once, and /health stays available."""
+    settings = Settings(log_format="text", results_dir=tmp_path, max_concurrent_computations=1)
+    route = {"order_id": "CMD-000001", "methods": ["naive"]}
+    forecast = {"horizon_days": 7, "model": "naive_last_week"}
+    with TestClient(create_app(settings)) as c:
+        slots = c.app.state.compute_slots  # type: ignore[attr-defined]
+        assert slots.acquire(blocking=False)  # another request is computing
+        try:
+            for path, payload in (("/optimize-route", route), ("/forecast", forecast)):
+                busy = c.post(path, json=payload)
+                assert busy.status_code == 503
+                assert busy.headers["Retry-After"] == "5"
+                assert "occupé" in busy.json()["detail"]
+            assert c.get("/health").status_code == 200
+        finally:
+            slots.release()
+        # Slots are released after each request, including failed ones.
+        assert c.post("/optimize-route", json={"order_id": "CMD-000000"}).status_code == 404
+        assert c.post("/optimize-route", json=route).status_code == 200
+        assert c.post("/forecast", json=forecast).status_code == 200
+
+
+def test_max_concurrent_computations_is_positive() -> None:
+    with pytest.raises(ValueError, match="max_concurrent_computations"):
+        Settings(max_concurrent_computations=0)
+
+
 # --- forecast ---------------------------------------------------------------------
 
 

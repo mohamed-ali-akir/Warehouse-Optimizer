@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     default_time_limit_ms: int = Field(default=200, ge=1, le=5000)
     max_locations: int = Field(default=200, ge=1)
     max_order_index: int = Field(default=2_000, ge=1)
+    #: CPU-bound requests (OR-Tools, LightGBM) running at the same time; beyond, 503 at once.
+    max_concurrent_computations: int = Field(default=2, ge=1, le=64)
 
     @field_validator("log_level", "log_format", mode="before")
     @classmethod

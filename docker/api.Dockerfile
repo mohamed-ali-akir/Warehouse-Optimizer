@@ -2,7 +2,7 @@
 # API image: build the virtualenv with uv, then copy it into a slim runtime (no compiler, no uv).
 
 # ---- build stage -------------------------------------------------------------
-FROM python:3.13-slim AS builder
+FROM python:3.15-slim AS builder
 RUN pip install --no-cache-dir uv==0.11.32
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -13,7 +13,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-editable
 
 # ---- runtime stage -----------------------------------------------------------
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 # libgomp1: OpenMP runtime needed by LightGBM.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 \

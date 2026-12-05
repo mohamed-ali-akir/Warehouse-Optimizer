@@ -3,7 +3,9 @@ name: Audit IA (OWASP)
 # Revue de sécurité automatique de chaque pull request selon l'OWASP Top 10 (2025), croisée avec
 # docs/OWASP.md. L'agent de revue ne fait que LIRE (Read, Grep, Glob) : le diff et l'historique
 # sont préparés par une étape déterministe, le commentaire de synthèse est publié par une étape
-# shell, et le job échoue si un constat critique est trouvé.
+# shell, et le job échoue si un constat critique est trouvé ou si la sortie est absente/invalide.
+# Les jetons restent dans l'environnement du processus : la lecture de /proc est interdite
+# (`Read(//proc/**)` = chemin absolu ; `Read(/proc/**)` = relatif au projet, gardé par prudence).
 # Sécurité : déclencheur pull_request (jamais pull_request_target), PR de forks et brouillons
 # ignorées, jeton GitHub sans droit d'écriture sur le code, aucun identifiant git persisté.
 # Sans le secret CLAUDE_CODE_OAUTH_TOKEN, l'audit est sauté proprement (le dépôt reste vert).
@@ -63,10 +65,16 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # La configuration d'agent apportée par la PR (CLAUDE.md, .claude/, .mcp.json) ne doit
-          # pas piloter la revue : on la retire de l'espace de travail (elle reste dans le diff).
-          rm -rf .claude .mcp.json CLAUDE.md AGENTS.md .audit-ia
+          set -euo pipefail
+          # La configuration d'agent apportée par la PR (CLAUDE.md, AGENTS.md, .claude/, .mcp.json)
+          # ne doit pas piloter la revue : on la retire de l'espace de travail, à toute profondeur
+          # (elle reste visible dans le diff, donc relue).
+          find . \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name AGENTS.md -o -name .mcp.json \) \
+            -not -path './.git/*' -delete
+          find . -type d -name .claude -not -path './.git/*' -prune -exec rm -rf {} +
+          rm -rf .audit-ia
           mkdir .audit-ia
+          # Le diff et le journal sont préparés ici : l'agent n'a ni Bash, ni git, ni gh.
           git diff --no-ext-diff --no-color "$BASE_SHA...$HEAD_SHA" > .audit-ia/pr.diff
           git diff --no-ext-diff --stat "$BASE_SHA...$HEAD_SHA" > .audit-ia/pr.stat
           git log --no-color --format='%h %s' "$BASE_SHA..$HEAD_SHA" > .audit-ia/pr.log
@@ -83,7 +91,7 @@ jobs:
           claude_args: >-
             --max-turns 30
             --allowedTools "Read,Grep,Glob"
-            --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task"
+            --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Read(/proc/**),Read(//proc/**)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["critical","high","medium","low","summary_markdown"],"properties":{"critical":{"type":"integer","minimum":0},"high":{"type":"integer","minimum":0},"medium":{"type":"integer","minimum":0},"low":{"type":"integer","minimum":0},"summary_markdown":{"type":"string","maxLength":60000}}}'
           prompt: |
             Tu es un relecteur de sécurité applicative. Fais la revue de sécurité de la pull
@@ -128,29 +136,48 @@ jobs:
               dis-le en une phrase. Ne publie rien toi-même : le workflow publie ce texte comme
               unique commentaire de la PR.
 
+      # Fail-closed : sortie absente, vide ou hors schéma => le job échoue.
+      - name: Valider la sortie structurée
+        env:
+          RESULT: ${{ steps.review.outputs.structured_output }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RESULT:-}" ]; then
+            echo "::error title=Audit IA::Sortie structurée absente : revue non concluante."
+            exit 1
+          fi
+          printf '%s' "$RESULT" > "$RUNNER_TEMP/result.json"
+          if ! jq -e '
+              type == "object"
+              and (keys == ["critical", "high", "low", "medium", "summary_markdown"])
+              and ([.critical, .high, .medium, .low]
+                   | all(type == "number" and . >= 0 and . == floor))
+              and (.summary_markdown | type == "string" and length > 0)
+            ' "$RUNNER_TEMP/result.json" > /dev/null; then
+            echo "::error title=Audit IA::Sortie structurée invalide : revue non concluante."
+            exit 1
+          fi
+
       - name: Publier le commentaire de synthèse
-        if: always() && steps.review.outputs.structured_output != ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-          RESULT: ${{ steps.review.outputs.structured_output }}
         run: |
-          marker='<!-- audit-ia-owasp -->'
-          {
-            echo "$marker"
-            echo "## Revue de sécurité IA (OWASP Top 10 2025)"
-            echo
-            echo "$RESULT" | jq -r '"Critique : \(.critical) · Élevée : \(.high) · Moyenne : \(.medium) · Faible : \(.low)"'
-            echo
-            echo "$RESULT" | jq -r '.summary_markdown'
-            echo
-            echo "_Revue automatique, à relire : elle ne remplace pas les tests ni la revue humaine._"
-          } > "$RUNNER_TEMP/comment.md"
-          jq -n --rawfile body "$RUNNER_TEMP/comment.md" '{body: $body}' > "$RUNNER_TEMP/comment.json"
-          # Un seul commentaire par PR : mis à jour à chaque push.
-          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
-            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n1)
+          set -euo pipefail
+          marker='<!-- audit-ia -->'
+          # Le texte du modèle ne passe que par des fichiers et jq : jamais interpolé dans le shell.
+          jq --arg marker "$marker" '{body: (
+              $marker + "\n## Revue de sécurité IA (OWASP Top 10 2025)\n\n"
+              + "Critique : \(.critical) · Élevée : \(.high) · Moyenne : \(.medium) · Faible : \(.low)\n\n"
+              + .summary_markdown
+              + "\n\n_Revue automatique, à relire : elle ne remplace pas les tests ni la revue humaine._"
+            )}' "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/comment.json"
+          # Un seul commentaire par PR, repéré par le marqueur : mis à jour à chaque push.
+          gh api --paginate "repos/$REPO/issues/$PR/comments" > "$RUNNER_TEMP/comments.json"
+          id=$(jq -r --arg marker "$marker" \
+            '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id' \
+            "$RUNNER_TEMP/comments.json" | head -n1)
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$id" --input "$RUNNER_TEMP/comment.json" > /dev/null
           else
@@ -158,10 +185,9 @@ jobs:
           fi
 
       - name: Échouer si un constat critique est trouvé
-        env:
-          RESULT: ${{ steps.review.outputs.structured_output }}
         run: |
-          critical=$(echo "$RESULT" | jq -er '.critical')
+          set -euo pipefail
+          critical=$(jq -er '.critical' "$RUNNER_TEMP/result.json")
           if [ "$critical" -gt 0 ]; then
             echo "::error title=Audit IA::$critical constat(s) critique(s) : voir le commentaire de la PR."
             exit 1

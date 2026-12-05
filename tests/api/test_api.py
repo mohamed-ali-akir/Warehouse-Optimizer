@@ -262,4 +262,6 @@ def test_benchmarks_from_repository_results() -> None:
     with TestClient(create_app(Settings(log_format="text"))) as c:
         body = c.get("/benchmarks").json()
     assert body["routing"]["orders"] == 1000
-    assert body["forecast"]["best_model"] == "lightgbm"
+    # results/forecast_metrics.json comes from `make forecast-eval` on the real default data.
+    assert body["forecast"]["source"] == "online_retail"
+    assert body["forecast"]["best_model"] == "seasonal_mean"

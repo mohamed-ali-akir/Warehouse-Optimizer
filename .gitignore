@@ -48,7 +48,9 @@ frontend/coverage/
 .idea/
 .DS_Store
 
-# Claude Code (local)
-.claude/settings.local.json
-.claude/progress.md
-.claude/worktrees/
+# Outillage local
+.claude/
+CLAUDE.md
+AGENTS.md
+.mcp.json
+.worktreeinclude

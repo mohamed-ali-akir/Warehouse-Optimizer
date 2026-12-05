@@ -56,7 +56,7 @@ jobs:
       WEB_APP: ${{ vars.WEB_APP_NAME }}
       TAG: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Connexion à Azure (OIDC)
         uses: azure/login@v2

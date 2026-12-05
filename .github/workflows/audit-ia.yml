@@ -5,7 +5,8 @@ name: Audit IA (OWASP)
 # sont préparés par une étape déterministe, le commentaire de synthèse est publié par une étape
 # shell, et le job échoue si un constat critique est trouvé ou si la sortie est absente/invalide.
 # Les jetons restent dans l'environnement du processus : la lecture de /proc est interdite
-# (`Read(//proc/**)` = chemin absolu ; `Read(/proc/**)` = relatif au projet, gardé par prudence).
+# (`Read(//proc/**)` et `Read(//sys/**)` : deux barres = chemin absolu dans les règles de Claude
+# Code ; `/proc/**` avec une seule barre serait relatif au projet).
 # Sécurité : déclencheur pull_request (jamais pull_request_target), PR de forks et brouillons
 # ignorées, jeton GitHub sans droit d'écriture sur le code, aucun identifiant git persisté.
 # Sans le secret CLAUDE_CODE_OAUTH_TOKEN, l'audit est sauté proprement (le dépôt reste vert).
@@ -83,6 +84,9 @@ jobs:
       - name: Revue IA
         id: review
         uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        env:
+          # Les sous-processus de l'agent ne reçoivent pas les jetons de l'environnement.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Jeton du workflow (lecture du code, écriture des commentaires seulement) : pas d'OIDC.
@@ -90,8 +94,9 @@ jobs:
           allow_fork_prs: "false"
           claude_args: >-
             --max-turns 30
+            --permission-mode dontAsk
             --allowedTools "Read,Grep,Glob"
-            --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Read(/proc/**),Read(//proc/**)"
+            --disallowedTools "Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Task,Read(//proc/**),Read(//sys/**)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["critical","high","medium","low","summary_markdown"],"properties":{"critical":{"type":"integer","minimum":0},"high":{"type":"integer","minimum":0},"medium":{"type":"integer","minimum":0},"low":{"type":"integer","minimum":0},"summary_markdown":{"type":"string","maxLength":60000}}}'
           prompt: |
             Tu es un relecteur de sécurité applicative. Fais la revue de sécurité de la pull
@@ -163,9 +168,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          RESULT: ${{ steps.review.outputs.structured_output }}
         run: |
           set -euo pipefail
           marker='<!-- audit-ia -->'
+          # Refus (sans afficher le texte) si le commentaire contient ce qui ressemble à un jeton.
+          if printf '%s' "$RESULT" | grep -qE 'sk-ant-|ghp_|ghs_|gho_|github_pat_'; then
+            echo "::error title=Audit IA::Le commentaire contient un motif de jeton : publication refusée."
+            exit 1
+          fi
           # Le texte du modèle ne passe que par des fichiers et jq : jamais interpolé dans le shell.
           jq --arg marker "$marker" '{body: (
               $marker + "\n## Revue de sécurité IA (OWASP Top 10 2025)\n\n"

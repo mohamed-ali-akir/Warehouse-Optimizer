@@ -2,8 +2,12 @@
 # Toutes les clés sont facultatives : une valeur absente reprend la valeur par défaut du code
 # (src/warehouse_optimizer/forecast/config.py). Une clé inconnue est refusée.
 
-# Source des données : synthetic (par défaut, aucun téléchargement) ou m5 (Kaggle, facultatif).
-source: synthetic
+# Source des données :
+# - online_retail (par défaut) : ventes réelles d'un e-commerçant britannique (UCI, CC BY 4.0),
+#   agrégat journalier inclus dans le paquet, aucun téléchargement ;
+# - synthetic : entrepôt fictif généré (paramètres ci-dessous) ;
+# - m5 : ventes Walmart (Kaggle, facultatif, téléchargement avec clé).
+source: online_retail
 
 synthetic:
   seed: 42            # même graine → mêmes données

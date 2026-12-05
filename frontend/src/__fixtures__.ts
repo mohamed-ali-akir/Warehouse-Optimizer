@@ -132,8 +132,8 @@ export const benchmarks: Benchmarks = {
 };
 
 export const forecastOptions: ForecastOptions = {
-  source: "synthetic",
-  series: ["electronics", "fashion"],
+  source: "online_retail",
+  series: ["international", "united_kingdom"],
   models: ["naive_last_week", "seasonal_mean", "lightgbm"],
   max_horizon_days: 60,
   default_staffing: {
@@ -145,8 +145,8 @@ export const forecastOptions: ForecastOptions = {
 };
 
 export const forecastResult: ForecastResult = {
-  source: "synthetic",
-  series_id: "electronics",
+  source: "online_retail",
+  series_id: "united_kingdom",
   model_name: "lightgbm",
   horizon_days: 2,
   history: [{ date: "2025-12-31", value: 1000 }],

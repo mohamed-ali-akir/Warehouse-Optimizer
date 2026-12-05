@@ -4,7 +4,7 @@
 
     {
       "generated_at": "2026-01-01T12:00:00+00:00",   # UTC, ISO 8601
-      "source": "synthetic" | "m5",
+      "source": "online_retail" | "synthetic" | "m5",
       "params": {
         "horizon_days": 14, "folds": 12, "step_days": 14, "min_train_days": 365,
         "seasonal_mean_weeks": 4, "lightgbm": {...}, "synthetic": {...} | null,

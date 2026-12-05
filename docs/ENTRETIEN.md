@@ -9,8 +9,10 @@ Les sections de `APPRENDRE.md` approfondissent chaque jalon.
 J'ai été préparateur de commandes pendant deux étés et j'ai vu beaucoup de trajets inutiles. J'ai
 simulé un entrepôt, puis comparé trois façons d'ordonner les prélèvements. Sur 1 000 commandes, le
 solveur OR-Tools réduit la distance de 52 % par rapport à l'ordre de la commande, et de 14 % par rapport
-à l'heuristique S-shape utilisée sur le terrain. J'ai aussi prévu la demande avec LightGBM (erreur
-divisée par 2 par rapport à une référence naïve) pour en déduire le nombre de préparateurs par jour.
+à l'heuristique S-shape utilisée sur le terrain. J'ai aussi prévu la demande sur les ventes réelles
+d'un e-commerçant britannique : une moyenne saisonnière fait 7 % d'erreur en moins qu'une référence
+naïve, alors que LightGBM, qui divisait l'erreur par 2 sur mes données synthétiques, ne fait pas mieux.
+J'en déduis le nombre de préparateurs par jour.
 Le tout est servi par une API FastAPI et une interface Vue, conteneurisé, et déployable sur Azure par
 Terraform et GitHub Actions.
 **Notions** : savoir donner le problème, la méthode, le résultat chiffré et la stack en moins de 60 s.

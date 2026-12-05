@@ -69,7 +69,7 @@ class ModelsConfig(_Strict):
 class ForecastConfig(_Strict):
     """Root of ``configs/forecast.yaml``."""
 
-    source: Literal["synthetic", "m5"] = "synthetic"
+    source: Literal["online_retail", "synthetic", "m5"] = "online_retail"
     synthetic: SyntheticConfig = SyntheticConfig()
     m5: M5Config = M5Config()
     backtest: BacktestConfig = BacktestConfig()

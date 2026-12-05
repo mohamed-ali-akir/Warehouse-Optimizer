@@ -1,6 +1,6 @@
-"""Daily demand datasets: a deterministic synthetic generator and the M5 loader.
+"""Daily demand datasets: real Online Retail II data, a synthetic generator, the M5 loader.
 
-Both sources produce the same long format, one row per (date, series):
+All sources produce the same long format, one row per (date, series):
 
 =============  ==========================================================
 column         meaning
@@ -18,7 +18,20 @@ Calendar columns are *known in advance* (public holidays, planned promotions,
 sales periods), so models may use them for future dates. ``y`` is never known
 in advance.
 
-Synthetic source (default, no download needed)
+Online Retail II source (default, real data shipped with the package)
+    Real invoice lines of a UK online retailer of gifts and homeware (UCI
+    Machine Learning Repository, dataset 502, CC BY 4.0, Chen 2019,
+    https://doi.org/10.24432/C5CG6D), aggregated by
+    ``scripts/build_online_retail.py`` into the number of product lines
+    invoiced per day, split in two series: ``united_kingdom`` (about 92 % of
+    the lines) and ``international`` (every other country). An invoice line is
+    one line a picker prepares. 2009-12-01 → 2011-12-08 (the extract stops at
+    noon on 2011-12-09, a partial day that is dropped). The aggregate weighs
+    about 40 kB, so it is included instead of downloaded. The calendar
+    (England and Wales bank holidays, closed on Saturdays, Easter Sunday and
+    the year-end break) is rebuilt in code: it is known in advance.
+
+Synthetic source (option, no download needed)
     About three years of "order lines to prepare per day" for four product
     categories of a fictitious e-commerce warehouse. Ingredients: growth
     trend, weekly profile (Monday backlog, small Saturday, closed on Sunday),
@@ -50,7 +63,7 @@ from warehouse_optimizer.paths import PROJECT_ROOT
 CALENDAR_COLUMNS: tuple[str, ...] = ("is_open", "is_holiday", "is_promo", "event")
 DATASET_COLUMNS: tuple[str, ...] = ("date", "series_id", "y", *CALENDAR_COLUMNS)
 
-type Source = Literal["synthetic", "m5"]
+type Source = Literal["online_retail", "synthetic", "m5"]
 type M5Level = Literal["store", "category"]
 
 # ---------------------------------------------------------------------------
@@ -464,8 +477,152 @@ def load_synthetic(
     return Dataset("synthetic", history, calendar)
 
 
+# ---------------------------------------------------------------------------
+# Online Retail II (real data, default source)
+# ---------------------------------------------------------------------------
+
+ONLINE_RETAIL_FILE = Path(__file__).resolve().parent / "datasets" / "online_retail_ii_daily.csv"
+ONLINE_RETAIL_HOME_SERIES = "united_kingdom"
+ONLINE_RETAIL_EXPORT_SERIES = "international"
+_ONLINE_RETAIL_HOME_COUNTRY = "United Kingdom"
+_ONLINE_RETAIL_COLUMNS = ("Invoice", "StockCode", "Quantity", "InvoiceDate", "Price", "Country")
+# Invoices are 6 digits; "C…" are cancellations and "A…" bad-debt adjustments.
+_INVOICE_PATTERN = r"^\d{6}$"
+# Products start with 5 digits; POST, DOT, M, BANK CHARGES… are not picked.
+_PRODUCT_PATTERN = r"^\d{5}"
+
+# England and Wales bank holidays (source: gov.uk), including the substitute days
+# and the one-off holidays of 2011 (royal wedding) and 2012 (Diamond Jubilee).
+ENGLAND_BANK_HOLIDAYS: frozenset[date] = frozenset(
+    date.fromisoformat(d)
+    for d in (
+        "2009-01-01", "2009-04-10", "2009-04-13", "2009-05-04", "2009-05-25", "2009-08-31",
+        "2009-12-25", "2009-12-28",
+        "2010-01-01", "2010-04-02", "2010-04-05", "2010-05-03", "2010-05-31", "2010-08-30",
+        "2010-12-27", "2010-12-28",
+        "2011-01-03", "2011-04-22", "2011-04-25", "2011-04-29", "2011-05-02", "2011-05-30",
+        "2011-08-29", "2011-12-26", "2011-12-27",
+        "2012-01-02", "2012-04-06", "2012-04-09", "2012-05-07", "2012-06-04", "2012-06-05",
+        "2012-08-27", "2012-12-25", "2012-12-26",
+    )
+)  # fmt: skip
+ONLINE_RETAIL_CALENDAR_YEARS = range(2009, 2013)
+
+
+def _year_end_reopening(year: int) -> date:
+    """First weekday after 1 January that is not a bank holiday (the break ends the day before)."""
+    day = date(year, 1, 2)
+    while day.weekday() >= 5 or day in ENGLAND_BANK_HOLIDAYS:
+        day += timedelta(days=1)
+    return day
+
+
+def online_retail_is_open(day: date) -> bool:
+    """Working days of the Online Retail II warehouse, as observed in its history.
+
+    Closed on Saturdays, bank holidays, Easter Sunday and during the year-end break
+    (24 December until the first working weekday of January). Open on Sundays.
+    """
+    if day.year not in ONLINE_RETAIL_CALENDAR_YEARS:
+        raise ValueError(f"calendrier Online Retail connu de 2009 à 2012 seulement : {day}")
+    if day.weekday() == 5 or day in ENGLAND_BANK_HOLIDAYS or day == easter_sunday(day.year):
+        return False
+    in_break = (day.month == 12 and day.day >= 24) or (
+        day.month == 1 and day < _year_end_reopening(day.year)
+    )
+    return not in_break
+
+
+def online_retail_calendar(dates: Sequence[date], series_ids: Sequence[str]) -> pd.DataFrame:
+    """Calendar columns (no ``y``) of the Online Retail II warehouse for the given days."""
+    is_open = np.array([online_retail_is_open(d) for d in dates], dtype=np.int64)
+    is_holiday = np.array([d in ENGLAND_BANK_HOLIDAYS for d in dates], dtype=np.int64)
+    frames = [
+        pd.DataFrame(
+            {
+                "date": pd.to_datetime(list(dates)).astype("datetime64[ns]"),
+                "series_id": sid,
+                "is_open": is_open,
+                "is_holiday": is_holiday,
+                "is_promo": 0.0,  # no promotion data in the source
+                "event": "",
+            }
+        )
+        for sid in sorted(series_ids)
+    ]
+    return pd.concat(frames, ignore_index=True)
+
+
+def aggregate_online_retail(transactions: pd.DataFrame) -> pd.DataFrame:
+    """Daily product lines to pick per series, from the raw Online Retail II transactions.
+
+    Keeps the invoice lines of real sales (6-digit invoice, positive quantity and
+    price, product stock code) and counts them per day: ``united_kingdom`` or
+    ``international``. Every day between the first and the last *complete* day is
+    present (0 when nothing was invoiced). The last day of the extract is partial,
+    so it is dropped.
+
+    Returns a frame with ``date`` (``YYYY-MM-DD`` strings), ``series_id`` and ``y``
+    (int), sorted by series then date.
+    """
+    missing = set(_ONLINE_RETAIL_COLUMNS) - set(transactions.columns)
+    if missing:
+        raise ValueError(f"colonnes manquantes : {', '.join(sorted(missing))}")
+    invoice = transactions["Invoice"].astype(str)
+    stock = transactions["StockCode"].astype(str)
+    keep = (
+        invoice.str.match(_INVOICE_PATTERN)
+        & stock.str.match(_PRODUCT_PATTERN)
+        & (transactions["Quantity"] > 0)
+        & (transactions["Price"] > 0)
+    )
+    lines = transactions.loc[keep]
+    if lines.empty:
+        raise ValueError("aucune ligne de vente exploitable")
+    day = pd.to_datetime(lines["InvoiceDate"]).dt.normalize()
+    is_home = lines["Country"].astype(str) == _ONLINE_RETAIL_HOME_COUNTRY
+    series = np.where(is_home, ONLINE_RETAIL_HOME_SERIES, ONLINE_RETAIL_EXPORT_SERIES)
+    counts = pd.DataFrame({"date": day, "series_id": series}).value_counts()
+    days = pd.date_range(day.min(), day.max() - pd.Timedelta(days=1), freq="D")
+    ids = sorted([ONLINE_RETAIL_HOME_SERIES, ONLINE_RETAIL_EXPORT_SERIES])
+    grid = pd.MultiIndex.from_product([days, ids], names=["date", "series_id"])
+    y = counts.reindex(grid, fill_value=0).astype(np.int64)
+    out = y.rename("y").reset_index().sort_values(["series_id", "date"], ignore_index=True)
+    out["date"] = out["date"].dt.strftime("%Y-%m-%d")
+    return out.loc[:, ["date", "series_id", "y"]]
+
+
+def load_online_retail(path: Path = ONLINE_RETAIL_FILE) -> Dataset:
+    """Load the daily Online Retail II aggregate plus its calendar until the end of 2012.
+
+    Raises:
+        FileNotFoundError: if the aggregate is missing (French hint).
+        ValueError: if the file does not have the expected columns.
+    """
+    if not path.is_file():
+        msg = (
+            f"Agrégat Online Retail II absent ({path}) : lancez "
+            "`uv run --extra retail python scripts/build_online_retail.py`."
+        )
+        raise FileNotFoundError(msg)
+    raw = pd.read_csv(path, parse_dates=["date"], dtype={"series_id": "str"})
+    if set(raw.columns) != {"date", "series_id", "y"}:
+        raise ValueError(f"{path} doit contenir les colonnes date, series_id, y")
+    first = pd.Timestamp(raw["date"].min()).date()
+    last_year = ONLINE_RETAIL_CALENDAR_YEARS[-1]
+    all_days = [
+        first + timedelta(days=k) for k in range((date(last_year, 12, 31) - first).days + 1)
+    ]
+    calendar = online_retail_calendar(all_days, raw["series_id"].unique().tolist())
+    raw["date"] = raw["date"].astype("datetime64[ns]")
+    raw["y"] = raw["y"].astype(np.float64)
+    history = calendar.merge(raw, on=["date", "series_id"], how="inner")
+    history = history.loc[:, list(DATASET_COLUMNS)].sort_values(["series_id", "date"])
+    return Dataset("online_retail", history.reset_index(drop=True), calendar)
+
+
 def load_dataset(
-    source: Source = "synthetic",
+    source: Source = "online_retail",
     *,
     seed: int = SYNTHETIC_SEED,
     start: date = SYNTHETIC_START,
@@ -473,13 +630,16 @@ def load_dataset(
     m5_dir: Path = DEFAULT_M5_DIR,
     m5_level: M5Level = "store",
     cache_dir: Path | None = DEFAULT_CACHE_DIR,
+    online_retail_file: Path = ONLINE_RETAIL_FILE,
 ) -> Dataset:
-    """Load a dataset by source name (``"synthetic"`` by default, or ``"m5"``)."""
+    """Load a dataset by source name (``"online_retail"`` by default, ``"synthetic"``, ``"m5"``)."""
+    if source == "online_retail":
+        return load_online_retail(online_retail_file)
     if source == "synthetic":
         return load_synthetic(start, days, seed)
     if source == "m5":
         return load_m5(m5_dir, m5_level, cache_dir)
-    raise ValueError(f"unknown source: {source!r} (expected 'synthetic' or 'm5')")
+    raise ValueError(f"unknown source: {source!r} (expected 'online_retail', 'synthetic' or 'm5')")
 
 
 def future_frame(

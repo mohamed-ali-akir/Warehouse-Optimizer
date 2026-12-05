@@ -21,6 +21,8 @@ dependencies = [
 
 [project.optional-dependencies]
 m5 = ["kaggle>=1.6"]
+# Only for scripts/build_online_retail.py (reads the official .xlsx).
+retail = ["openpyxl>=3.1"]
 
 [project.scripts]
 warehouse-optimizer = "warehouse_optimizer.cli:app"

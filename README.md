@@ -31,10 +31,13 @@ emplacements.*
 - OR-Tools atteint **l'optimum exact sur 100 %** des 564 commandes de 10 lignes ou moins, contrôlé par
   programmation dynamique (Held-Karp). Le S-shape en est en moyenne à +16,8 %.
 - **Regrouper 4 commandes** dans une même tournée réduit encore la distance par commande de **63,7 %**.
-- **Prévision de la demande à 14 jours** : LightGBM divise l'erreur par 2 par rapport au modèle naïf
-  (MAE 172 contre 342 lignes/jour, **MAPE 8,6 %**). Le résultat est validé sur 12 périodes successives,
-  sans jamais utiliser le futur. La prévision est ensuite convertie en **nombre de préparateurs par
-  jour**.
+- **Prévision de la demande à 14 jours sur des ventes réelles** (Online Retail II, e-commerçant
+  britannique, 2009-2011) : la meilleure méthode est la moyenne des 4 derniers mêmes jours, **−7 %
+  d'erreur** par rapport au modèle naïf (MAE 260 contre 279 lignes/jour, WAPE 29,7 %). LightGBM ne fait
+  pas mieux que le naïf sur ces données (MAE 283). Sur le jeu synthétique, il divisait l'erreur par 2 :
+  l'écart montre ce que valent des données réelles. Le résultat est validé sur 12 périodes
+  successives, sans jamais utiliser le futur. La prévision est ensuite convertie en **nombre de
+  préparateurs par jour**.
 
 ![Démonstration : choix d'une commande, trajet naïf contre trajet optimisé, tableau de bord](docs/img/demo.gif)
 
@@ -95,7 +98,7 @@ flowchart LR
   subgraph core["Cœur métier Python"]
     W["warehouse/<br/>modèle YAML, commandes Pareto"]
     RT["routing/<br/>distances, naïf, S-shape,<br/>OR-Tools, Held-Karp, batching"]
-    FC["forecast/<br/>synthétique + M5, LightGBM,<br/>validation temporelle, effectif"]
+    FC["forecast/<br/>Online Retail II, synthétique, M5,<br/>LightGBM, validation temporelle, effectif"]
   end
   RES[("results/*.json<br/>benchmarks")]
   UI --> NG -- "/api/*" --> api
@@ -149,7 +152,7 @@ configs/            entrepôt (YAML) et paramètres de prévision
 src/warehouse_optimizer/
   warehouse/        modèle d'entrepôt, générateur de commandes, plans PNG/SVG
   routing/          distances, naïf, S-shape, OR-Tools, Held-Karp, batching, benchmark
-  forecast/         données (synthétiques, M5), modèles, validation, métriques, effectif
+  forecast/         données (Online Retail II, synthétiques, M5), modèles, validation, effectif
   api/              FastAPI (routes, schémas, logs JSON)
   cli.py            warehouse-optimizer simulate | plot | route | benchmark | forecast-eval
 frontend/           Vue 3 + TypeScript (Vite, Chart.js, Vitest), Dockerfile nginx
@@ -170,6 +173,7 @@ APPRENDRE.md        choix, exercices et questions d'entretien, jalon par jalon
 | `make forecast-eval` | validation temporelle des 3 modèles de prévision |
 | `uv run warehouse-optimizer route --order-index 3` | compare les 3 trajets d'une commande (image dans `docs/img/`) |
 | `make up` / `make down` | lance / arrête l'application avec Docker |
+| `uv run --extra retail python scripts/build_online_retail.py` | reconstruit l'agrégat Online Retail II depuis la source UCI |
 | `uv run --extra m5 python scripts/download_m5.py` | télécharge le jeu public M5 (clé Kaggle requise) |
 
 ## Déploiement sur Azure
@@ -181,13 +185,19 @@ gratuites.
 
 ## Données
 
-**Aucune donnée réelle d'entreprise.**
-- L'entrepôt et les commandes sont **simulés**, à partir d'une graine fixe : les résultats sont
-  reproductibles.
-- La prévision utilise par défaut un **jeu synthétique** : 3 ans, 4 catégories, fériés français,
-  soldes, Black Friday.
-- Le **jeu public M5** (ventes de détail, compétition Kaggle) peut le remplacer :
-  `uv run warehouse-optimizer forecast-eval --source m5` après téléchargement.
+- L'entrepôt et les commandes du routage sont **simulés**, à partir d'une graine fixe : les
+  résultats sont reproductibles.
+- La prévision utilise par défaut un **jeu public réel** : [Online Retail II](https://doi.org/10.24432/C5CG6D)
+  (UCI, licence CC BY 4.0), les factures d'un e-commerçant britannique de cadeaux, du 01/12/2009 au
+  08/12/2011. Les lignes de facture sont comptées par jour en deux séries (`united_kingdom`,
+  `international`) : une ligne de facture correspond à une ligne à préparer. L'agrégat (43 ko) est
+  inclus dans le paquet, aucun téléchargement n'est nécessaire ; `scripts/build_online_retail.py` le
+  reconstruit depuis la source officielle. Le calendrier (fermé le samedi, les jours fériés anglais et
+  entre Noël et le Nouvel An) est codé à partir de l'historique (détails dans
+  `src/warehouse_optimizer/forecast/datasets/SOURCE.md`).
+- En option : le **jeu synthétique** (3 ans, 4 catégories, fériés français, soldes, Black Friday),
+  avec `--source synthetic`, et le **jeu public M5** (ventes Walmart, compétition Kaggle), avec
+  `--source m5` après téléchargement.
 
 ## Limites et pistes d'amélioration
 
@@ -197,9 +207,12 @@ gratuites.
   dans OR-Tools (VRP).
 - **Le gain face à l'ordre de la commande est un majorant** : sur le terrain, les listes sont souvent
   déjà triées par emplacement. Le chiffre le plus représentatif est le gain face au S-shape (−14 %).
-- **Prévision évaluée sur données synthétiques** (bruit modéré) : l'écart sera plus faible sur M5.
-  *Pistes* : intervalles de prévision (régression quantile) pour dimensionner l'effectif avec un niveau
-  de risque, et hiérarchie magasin/catégorie.
+- **Sur les données réelles, LightGBM ne bat pas une moyenne simple** : deux ans d'historique
+  seulement (une seule saison de Noël avant la période testée), aucune donnée de promotion, et une série
+  `international` petite et bruitée (MAPE supérieure à 100 % les jours calmes). L'erreur relative reste
+  forte (WAPE ≈ 30 %), ce qui justifie la marge de sécurité de l'effectif. *Pistes* : intervalles de
+  prévision (régression quantile) pour dimensionner l'effectif avec un niveau de risque, et un réglage
+  de LightGBM validé sur ces données.
 - **Batching** heuristique (graine + similarité d'allées). *Piste* : regroupement optimisé
   (clustering, puis VRP).
 - **Image API volumineuse** (≈ 900 Mo, à cause d'OR-Tools et LightGBM). *Piste* : séparer le service

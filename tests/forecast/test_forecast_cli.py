@@ -7,6 +7,7 @@ from typer.testing import CliRunner
 from warehouse_optimizer.cli import app
 
 SMALL_CONFIG = """
+source: synthetic
 synthetic:
   days: 200
   start: 2024-01-01
@@ -63,6 +64,23 @@ def test_forecast_eval_writes_json_and_png(tmp_path: Path, small_config: Path) -
     assert report["data"]["n_days"] == 200
     png = tmp_path / "img" / "forecast.png"
     assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_forecast_eval_defaults_to_online_retail(tmp_path: Path) -> None:
+    cfg = tmp_path / "forecast.yaml"
+    cfg.write_text(
+        "backtest:\n  horizon_days: 7\n  folds: 2\nmodels:\n  lightgbm:\n    n_estimators: 20\n",
+        encoding="utf-8",
+    )
+    result = runner.invoke(app, _args(tmp_path, cfg))
+    assert result.exit_code == 0, result.output
+    assert "Chargement des données (online_retail)" in result.output
+    report = json.loads((tmp_path / "out" / "metrics.json").read_text(encoding="utf-8"))
+    assert report["source"] == "online_retail"
+    assert report["data"]["series"] == ["international", "united_kingdom"]
+    assert (report["data"]["start"], report["data"]["end"]) == ("2009-12-01", "2011-12-08")
+    assert report["params"]["synthetic"] is None
+    assert report["cutoffs"] == ["2011-11-25", "2011-12-02"]
 
 
 def test_forecast_eval_cli_overrides(tmp_path: Path, small_config: Path) -> None:

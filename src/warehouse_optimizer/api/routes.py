@@ -45,9 +45,9 @@ router = APIRouter()
 logger = logging.getLogger("warehouse_optimizer.api")
 
 #: Models are trained for a few horizon tiers only, so that the forecast cache stays small
-#: (3 models x 2 sources x 5 tiers) and a client cannot force a retraining per request.
+#: (3 models x 3 sources x 5 tiers) and a client cannot force a retraining per request.
 HORIZON_TIERS: tuple[int, ...] = (7, 14, 28, 42, 60)
-M5_MISSING = "Jeu M5 non disponible sur ce serveur : utilisez source=synthetic."
+M5_MISSING = "Jeu M5 non disponible sur ce serveur : utilisez source=online_retail."
 
 
 def get_settings_dep(request: Request) -> Settings:
@@ -214,7 +214,7 @@ def optimize_route(body: OptimizeRouteRequest, settings: SettingsDep) -> Optimiz
     summary="Options de prévision",
     description="Séries, modèles et paramètres disponibles pour `POST /forecast`.",
 )
-def forecast_options(source: SourceName = "synthetic") -> ForecastOptions:
+def forecast_options(source: SourceName = "online_retail") -> ForecastOptions:
     """Available series and models."""
     try:
         series = forecast_service.list_series(source)

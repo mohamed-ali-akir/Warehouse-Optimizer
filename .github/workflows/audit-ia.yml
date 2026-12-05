@@ -73,6 +73,8 @@ jobs:
           find . \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name AGENTS.md -o -name .mcp.json \) \
             -not -path './.git/*' -delete
           find . -type d -name .claude -not -path './.git/*' -prune -exec rm -rf {} +
+          # Les liens symboliques apportés par la PR pourraient pointer hors du dépôt (Read les suivrait).
+          find . -type l -not -path "./.git/*" -delete
           rm -rf .audit-ia
           mkdir .audit-ia
           # Le diff et le journal sont préparés ici : l'agent n'a ni Bash, ni git, ni gh.
@@ -178,10 +180,11 @@ jobs:
             exit 1
           fi
           # Le texte du modèle ne passe que par des fichiers et jq : jamais interpolé dans le shell.
+          # Les « @ » sont neutralisés (espace de largeur nulle) pour ne notifier personne.
           jq --arg marker "$marker" '{body: (
               $marker + "\n## Revue de sécurité IA (OWASP Top 10 2025)\n\n"
               + "Critique : \(.critical) · Élevée : \(.high) · Moyenne : \(.medium) · Faible : \(.low)\n\n"
-              + .summary_markdown
+              + (.summary_markdown | gsub("@"; "@\u200b"))
               + "\n\n_Revue automatique, à relire : elle ne remplace pas les tests ni la revue humaine._"
             )}' "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/comment.json"
           # Un seul commentaire par PR, repéré par le marqueur : mis à jour à chaque push.

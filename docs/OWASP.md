@@ -261,15 +261,18 @@ ainsi :
 | Lire `docs/OWASP.md` pour croiser ses constats | Lire `/proc` ni `/sys` (où se trouvent les variables d'environnement, donc les jetons) |
 | Rendre un JSON conforme au schéma (`critical`, `high`, `medium`, `low`, `summary_markdown`) | Écrire ou modifier un fichier, pousser, publier un commentaire, accéder au web, lancer un sous-agent |
 | | Être piloté par une configuration d'agent apportée par la PR (supprimée à toute profondeur avant la revue) |
+| | Suivre un lien symbolique apporté par la PR (tous les liens symboliques sont supprimés de l'espace de travail avant la revue) |
 
 Le workflow est **fail-closed** : sortie absente, vide ou hors schéma ⇒ le job échoue ; constat
 critique ⇒ le job échoue. Un seul commentaire de synthèse est publié ou mis à jour par une étape
 shell, repéré par le marqueur `<!-- audit-ia -->`. Aucun texte de la PR (titre, corps, nom de
 branche) n'est interpolé dans un bloc `run:`.
+Les mentions `@` du texte du modèle sont neutralisées (`gsub("@"; "@\u200b")`) avant publication,
+pour ne notifier personne.
 
 **Contrôle automatique** : `actionlint` et `yaml.safe_load` sur le workflow ; `bash -n` sur chaque
-bloc `run:` et test du programme `jq` sur une sortie piégée (backticks, apostrophes, `$(`) lors de
-la rédaction.
+bloc `run:` (5 blocs) et test du programme `jq` sur une sortie piégée (backticks, apostrophes,
+`$(`, mention `@user`) lors de la rédaction.
 
 ## Historique
 
@@ -278,3 +281,4 @@ la rédaction.
 | 2026-12-05 | `9e1208f` | Premier audit OWASP Top 10 (2025) ; correction de H1 ; ajout de la revue IA des PR. |
 | 2026-12-05 | `8ff608c` | Revue IA durcie : configuration d'agent retirée à toute profondeur, lecture de `/proc` interdite, sortie validée (fail-closed) ; LLM02 nuancé (jetons dans l'environnement du processus). |
 | 2026-12-05 | (ce commit) | Durcissement final : règles `Read(//proc/**)` et `Read(//sys/**)` en chemin absolu, `--permission-mode dontAsk`, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, refus de publier un commentaire contenant un motif de jeton. |
+| 2026-12-05 | (ce commit) | Suppression des liens symboliques apportés par la PR avant la revue ; mentions `@` neutralisées dans le commentaire publié ; `bash -n` et `yaml.safe_load` vérifiés. |

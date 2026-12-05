@@ -11,7 +11,7 @@ COPY . .
 RUN npm run build
 
 # ---- runtime stage -----------------------------------------------------------
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 # The official entrypoint renders /etc/nginx/templates/*.template with envsubst at startup.
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html

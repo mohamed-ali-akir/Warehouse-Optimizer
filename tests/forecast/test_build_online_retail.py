@@ -1,9 +1,12 @@
 """Tests of scripts/build_online_retail.py without network nor openpyxl (both are faked)."""
 
+import hashlib
 import importlib.util
 import io
 import sys
+import urllib.request
 import zipfile
+from http.client import HTTPMessage
 from pathlib import Path
 from types import ModuleType
 
@@ -48,15 +51,31 @@ def fake_reader(data: io.BytesIO) -> pd.DataFrame:
     return _transactions()
 
 
+def _zip_bytes(member: str, content: bytes) -> bytes:
+    """Zip archive built in memory, with a fixed date so that its hash is stable."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zf:
+        zf.writestr(zipfile.ZipInfo(member, date_time=(2019, 9, 21, 0, 0, 0)), content)
+    return buffer.getvalue()
+
+
+ARCHIVE = _zip_bytes(build.WORKBOOK_NAME, WORKBOOK)
+ARCHIVE_SHA256 = hashlib.sha256(ARCHIVE).hexdigest()
+
+
 def fake_downloader(url: str, dest: Path) -> None:
     assert url.startswith("https://archive.ics.uci.edu/")
-    with zipfile.ZipFile(dest, "w") as zf:
-        zf.writestr(build.WORKBOOK_NAME, WORKBOOK)
+    dest.write_bytes(ARCHIVE)
 
 
 @pytest.fixture(autouse=True)
 def small_expected_rows(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(build, "EXPECTED_ROWS", 3)
+
+
+@pytest.fixture(autouse=True)
+def pinned_archive_hash(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(build, "EXPECTED_SHA256", ARCHIVE_SHA256)
 
 
 def test_download_then_aggregate(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -136,3 +155,153 @@ def test_missing_openpyxl_gives_a_hint(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_only_https_is_downloaded(tmp_path: Path) -> None:
     with pytest.raises(build.BuildError, match="HTTPS"):
         build.download_file("file:///etc/passwd", tmp_path / "x")
+
+
+# --- Integrity of the download: pinned SHA-256 ---------------------------------------------
+
+
+def test_hash_mismatch_is_refused_before_reading(tmp_path: Path) -> None:
+    def tampered(url: str, dest: Path) -> None:
+        dest.write_bytes(_zip_bytes(build.WORKBOOK_NAME, b"tampered workbook"))
+
+    def must_not_read(data: io.BytesIO) -> pd.DataFrame:
+        raise AssertionError("the workbook must not be read")
+
+    with pytest.raises(build.BuildError, match="SHA-256"):
+        build.build(None, tmp_path / "d.csv", downloader=tampered, reader=must_not_read)
+    assert not (tmp_path / "d.csv").exists()
+
+
+def test_empty_pinned_hash_stops_the_script(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(build, "EXPECTED_SHA256", "")
+    code = build.main(["--output", str(tmp_path / "d.csv")], downloader=fake_downloader)
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "renseigne EXPECTED_SHA256 après un premier téléchargement vérifié" in err
+    assert ARCHIVE_SHA256 in err
+
+
+def test_hash_comparison_ignores_case(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(build, "EXPECTED_SHA256", ARCHIVE_SHA256.upper())
+    daily = build.build(None, tmp_path / "d.csv", downloader=fake_downloader, reader=fake_reader)
+    assert len(daily) == 4
+
+
+# --- Size limits ---------------------------------------------------------------------------
+
+
+class FakeResponse:
+    """Stand-in for an HTTP response: a body and optional headers."""
+
+    def __init__(self, body: bytes, headers: dict[str, str] | None = None) -> None:
+        self._body = io.BytesIO(body)
+        self._headers = headers or {}
+
+    def read(self, amt: int, /) -> bytes:
+        return self._body.read(amt)
+
+    def getheader(self, name: str, /) -> str | None:
+        return self._headers.get(name)
+
+    def __enter__(self) -> "FakeResponse":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+
+class FakeOpener:
+    """Stand-in for ``urllib.request.OpenerDirector``: always returns the same response."""
+
+    def __init__(self, response: FakeResponse) -> None:
+        self.response = response
+        self.urls: list[str] = []
+
+    def open(self, fullurl: str, *, timeout: float) -> FakeResponse:
+        self.urls.append(fullurl)
+        return self.response
+
+
+def test_download_writes_the_body(tmp_path: Path) -> None:
+    opener = FakeOpener(FakeResponse(b"abc" * 1000, {"Content-Length": "3000"}))
+    build.download_file(build.SOURCE_URL, tmp_path / "a.zip", opener=opener)
+    assert (tmp_path / "a.zip").read_bytes() == b"abc" * 1000
+    assert opener.urls == [build.SOURCE_URL]
+
+
+def test_download_refused_when_declared_size_is_too_big(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(build, "MAX_DOWNLOAD_BYTES", 100)
+    opener = FakeOpener(FakeResponse(b"", {"Content-Length": "101"}))
+    with pytest.raises(build.BuildError, match="trop volumineux"):
+        build.download_file(build.SOURCE_URL, tmp_path / "a.zip", opener=opener)
+
+
+def test_download_stopped_when_body_exceeds_the_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No (or a lying) Content-Length: the limit is enforced while reading.
+    monkeypatch.setattr(build, "MAX_DOWNLOAD_BYTES", 100)
+    opener = FakeOpener(FakeResponse(b"x" * 101, {"Content-Length": "10"}))
+    with pytest.raises(build.BuildError, match="trop volumineux"):
+        build.download_file(build.SOURCE_URL, tmp_path / "a.zip", opener=opener)
+
+
+def test_zip_member_too_big_is_not_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(build, "MAX_WORKBOOK_BYTES", len(WORKBOOK) - 1)
+    archive = tmp_path / "archive.zip"
+    archive.write_bytes(ARCHIVE)
+    with pytest.raises(build.BuildError, match="trop volumineux"):
+        build.workbook_bytes(archive)
+
+
+def test_local_xlsx_too_big_is_not_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(build, "MAX_WORKBOOK_BYTES", len(WORKBOOK) - 1)
+    workbook = tmp_path / "online_retail_II.xlsx"
+    workbook.write_bytes(WORKBOOK)
+    with pytest.raises(build.BuildError, match="trop volumineux"):
+        build.workbook_bytes(workbook)
+
+
+# --- Redirects must stay on HTTPS ----------------------------------------------------------
+
+
+def _redirect(newurl: str) -> urllib.request.Request | None:
+    handler = build.HttpsOnlyRedirectHandler()
+    request = urllib.request.Request(build.SOURCE_URL)
+    new_request: urllib.request.Request | None = handler.redirect_request(
+        request, io.BytesIO(), 302, "Found", HTTPMessage(), newurl
+    )
+    return new_request
+
+
+def test_https_redirect_is_followed() -> None:
+    target = "https://cdn.example.org/online+retail+ii.zip"
+    new_request = _redirect(target)
+    assert new_request is not None
+    assert new_request.full_url == target
+
+
+@pytest.mark.parametrize(
+    "target", ["http://archive.ics.uci.edu/x.zip", "ftp://example.org/x.zip", "file:///etc/passwd"]
+)
+def test_non_https_redirect_is_refused(target: str) -> None:
+    with pytest.raises(build.BuildError, match="Redirection refusée"):
+        _redirect(target)
+
+
+def test_default_opener_uses_the_https_only_redirect_handler(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: list[object] = []
+
+    def fake_build_opener(*handlers: object) -> FakeOpener:
+        captured.extend(handlers)
+        return FakeOpener(FakeResponse(b"ok"))
+
+    monkeypatch.setattr(urllib.request, "build_opener", fake_build_opener)
+    build.download_file(build.SOURCE_URL, tmp_path / "a.zip")
+    assert any(isinstance(h, build.HttpsOnlyRedirectHandler) for h in captured)

@@ -247,14 +247,33 @@ ainsi :
 
 | Risque | Mesure dans `audit-ia.yml` |
 |---|---|
-| LLM01 Injection de prompt | Le prompt déclare le contenu de la PR non fiable ; l'agent n'a que `Read`, `Grep`, `Glob` (Bash, écriture et web interdits) ; `CLAUDE.md`, `.claude/` et `.mcp.json` apportés par la PR sont retirés de l'espace de travail avant la revue. |
-| LLM02 Divulgation d'informations sensibles | Dépôt public : le code envoyé l'est déjà. Aucun secret dans l'espace de travail (`persist-credentials: false`). *Piste* : Gitleaks avant la revue, pour ne pas transmettre un secret ajouté par erreur. |
-| LLM05 Traitement de sortie non sécurisé | Sortie validée par un schéma JSON ; le commentaire est publié par `jq` + `gh api` via des variables d'environnement, jamais interpolé dans un script. |
-| LLM06 Autonomie excessive | Jeton GitHub limité à `contents: read` + `pull-requests: write` ; pas d'`id-token` ; aucune poussée possible. |
+| LLM01 Injection de prompt | Le prompt déclare le contenu de la PR non fiable ; l'agent n'a que `Read`, `Grep`, `Glob` (Bash, écriture et web interdits) ; `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json` et les dossiers `.claude/` apportés par la PR sont supprimés de l'espace de travail **à toute profondeur** avant la revue (ils restent visibles dans le diff). |
+| LLM02 Divulgation d'informations sensibles | Dépôt public : le code envoyé l'est déjà. Aucun identifiant git dans l'espace de travail (`persist-credentials: false`). **Nuance** : les jetons (`CLAUDE_CODE_OAUTH_TOKEN`, jeton GitHub) ne sont pas dans les fichiers du dépôt mais restent dans l'**environnement du processus** de l'action ; un agent capable de lire `/proc/<pid>/environ` pourrait les exfiltrer dans son commentaire. D'où l'interdiction `Read(//proc/**)` (chemin absolu ; `Read(/proc/**)` est ajouté par prudence, car un `/` initial est relatif au projet dans les règles de Claude Code) et l'absence de Bash. *Piste* : Gitleaks avant la revue, pour ne pas transmettre un secret ajouté par erreur. |
+| LLM05 Traitement de sortie non sécurisé | Sortie imposée par un schéma JSON strict (`--json-schema`, `additionalProperties: false`), revalidée par `jq` dans une étape shell ; le commentaire est construit par `jq` à partir de fichiers et publié par `gh api --input`, jamais interpolé dans un script. |
+| LLM06 Autonomie excessive | Jeton GitHub limité à `contents: read` + `pull-requests: write` ; pas d'`id-token` ; l'agent ne publie rien lui-même et ne peut rien pousser. |
 | LLM10 Consommation non bornée | `--max-turns 30`, `timeout-minutes: 20`, une exécution par PR (`concurrency`), PR en brouillon et de forks ignorées. |
+
+### Revue IA des PR : ce que l'agent peut et ne peut pas faire
+
+| L'agent **peut** | L'agent **ne peut pas** |
+|---|---|
+| Lire les fichiers du dépôt à la tête de la PR (`Read`, `Grep`, `Glob`) | Exécuter une commande : ni Bash, ni `git`, ni `gh` (le diff `.audit-ia/pr.diff`, la liste `.audit-ia/pr.stat` et le journal `.audit-ia/pr.log` sont préparés avant lui par une étape shell) |
+| Lire `docs/OWASP.md` pour croiser ses constats | Lire `/proc` (où se trouvent les variables d'environnement, donc les jetons) |
+| Rendre un JSON conforme au schéma (`critical`, `high`, `medium`, `low`, `summary_markdown`) | Écrire ou modifier un fichier, pousser, publier un commentaire, accéder au web, lancer un sous-agent |
+| | Être piloté par une configuration d'agent apportée par la PR (supprimée à toute profondeur avant la revue) |
+
+Le workflow est **fail-closed** : sortie absente, vide ou hors schéma ⇒ le job échoue ; constat
+critique ⇒ le job échoue. Un seul commentaire de synthèse est publié ou mis à jour par une étape
+shell, repéré par le marqueur `<!-- audit-ia -->`. Aucun texte de la PR (titre, corps, nom de
+branche) n'est interpolé dans un bloc `run:`.
+
+**Contrôle automatique** : `actionlint` et `yaml.safe_load` sur le workflow ; `bash -n` sur chaque
+bloc `run:` et test du programme `jq` sur une sortie piégée (backticks, apostrophes, `$(`) lors de
+la rédaction.
 
 ## Historique
 
 | Date | Commit | Changement |
 |---|---|---|
 | 2026-12-05 | `9e1208f` | Premier audit OWASP Top 10 (2025) ; correction de H1 ; ajout de la revue IA des PR. |
+| 2026-12-05 | `8ff608c` | Revue IA durcie : configuration d'agent retirée à toute profondeur, lecture de `/proc` interdite, sortie validée (fail-closed) ; LLM02 nuancé (jetons dans l'environnement du processus). |

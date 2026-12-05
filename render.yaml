@@ -1,0 +1,33 @@
+# Blueprint Render pour la démo gratuite (voir docs/DEPLOIEMENT_DEMO.md).
+# Inactif tant qu'il n'est pas relié à un compte Render : aucun secret requis, les images ghcr.io
+# doivent être publiques. Les services gratuits s'endorment après inactivité (réveil 30 à 60 s).
+services:
+  - type: web
+    name: warehouse-optimizer-api
+    runtime: image
+    image:
+      url: ghcr.io/mohamed-ali-akir/warehouse-optimizer-api:latest
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: WO_LOG_FORMAT
+        value: json
+      - key: WO_MAX_CONCURRENT_COMPUTATIONS
+        value: "1" # 512 Mo de RAM sur l'offre gratuite
+
+  - type: web
+    name: warehouse-optimizer-web
+    runtime: image
+    image:
+      url: ghcr.io/mohamed-ali-akir/warehouse-optimizer-web:latest
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: PORT
+        value: "8080"
+      # URL publique de l'API, saisie à la création du blueprint
+      # (ex. https://warehouse-optimizer-api.onrender.com, sans « / » final).
+      - key: API_UPSTREAM
+        sync: false

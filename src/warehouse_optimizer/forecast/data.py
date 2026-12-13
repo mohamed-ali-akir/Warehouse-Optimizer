@@ -53,7 +53,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import numpy as np
 import pandas as pd
@@ -414,7 +414,7 @@ class Dataset:
     @property
     def last_date(self) -> pd.Timestamp:
         """Last observed day."""
-        return pd.Timestamp(self.history["date"].max())
+        return cast(pd.Timestamp, pd.Timestamp(self.history["date"].max()))
 
 
 def load_m5(
